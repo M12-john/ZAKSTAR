@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBC Timetable Pro – Multi‑Stream</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg-from:#dfe9f3; --bg-to:#e8f4ea;
+  --card:rgba(255,255,255,0.75); --card-border:rgba(255,255,255,0.92);
+  --text:#1e2a38; --muted:#64748b; --subtle:#94a3b8;
+  --accent:#4361ee; --accent-2:#3a86ff; --accent-dark:#3451d1;
+  --success:#0e9f6e; --warn:#e07b00; --danger:#ef4444;
+  --border:rgba(203,213,225,0.7); --section-bg:rgba(248,250,252,0.75);
+  --core-color:#1d6fce; --practical-color:#0e9f6e; --activity-color:#e07b00;
+  --break-bg:#fffbeb; --break-text:#92400e;
+  --locked-bg:rgba(67,97,238,0.07);
+  --conflict-bg:rgba(239,68,68,0.10); --conflict-border:rgba(239,68,68,0.4);
+  --radius:14px; --radius-lg:20px;
+  --shadow:0 4px 24px rgba(67,97,238,0.08),0 1px 4px rgba(0,0,0,0.04);
+  --shadow-card:0 8px 40px rgba(67,97,238,0.10),0 2px 8px rgba(0,0,0,0.05);
+  --glass:blur(18px); --t:0.22s cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Plus Jakarta Sans',system-ui,sans-serif;
+  background:linear-gradient(135deg,var(--bg-from) 0%,var(--bg-to) 100%);
+  background-attachment:fixed; min-height:100vh;
+  display:flex; justify-content:center;
+  padding:2rem 1rem 3rem; color:var(--text);
+}
+body::before{
+  content:''; position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 20%,rgba(67,97,238,.08) 0%,transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 70%,rgba(14,159,110,.07) 0%,transparent 70%),
+    radial-gradient(ellipse 40% 40% at 60% 10%,rgba(58,134,255,.06) 0%,transparent 70%);
+  pointer-events:none; z-index:0;
+}
+.container{
+  position:relative; z-index:1; width:100%; max-width:1160px;
+  background:var(--card); backdrop-filter:var(--glass); -webkit-backdrop-filter:var(--glass);
+  border-radius:28px; border:1.5px solid var(--card-border);
+  box-shadow:var(--shadow-card); padding:2rem 1.75rem 2.5rem;
+  display:flex; flex-direction:column; gap:1.5rem;
+}
+.header{text-align:center; padding-bottom:.1rem;}
+.header h1{font-size:1.9rem;font-weight:800;letter-spacing:-.6px;line-height:1.2}
+.header h1 span{color:var(--accent)}
+.header .badge{
+  display:inline-flex;align-items:center;gap:.3rem;margin-top:.5rem;
+  font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;
+  color:var(--accent);background:rgba(67,97,238,.10);
+  border:1px solid rgba(67,97,238,.2);padding:.28rem .9rem;border-radius:30px;
+}
+.header-row{display:flex;align-items:center;justify-content:center;gap:1rem;flex-wrap:wrap}
+.dark-toggle{
+  display:flex;align-items:center;gap:.4rem;cursor:pointer;
+  font-size:.75rem;font-weight:700;color:var(--muted);
+  background:var(--section-bg);border:1px solid var(--border);
+  padding:.3rem .75rem;border-radius:30px;transition:var(--t);user-select:none;
+}
+.dark-toggle:hover{background:rgba(67,97,238,.08);color:var(--accent)}
+.toggle-knob{width:28px;height:16px;background:#cbd5e1;border-radius:8px;position:relative;transition:var(--t);}
+.toggle-knob::after{content:'';position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:var(--t);}
+body.dark-mode .toggle-knob{background:var(--accent)}
+body.dark-mode .toggle-knob::after{left:14px}
+body.dark-mode{
+  --bg-from:#0f1729; --bg-to:#111f1a;
+  --card:rgba(20,30,50,0.85); --card-border:rgba(255,255,255,0.08);
+  --text:#e2e8f0; --muted:#94a3b8; --subtle:#64748b;
+  --border:rgba(255,255,255,0.10); --section-bg:rgba(255,255,255,0.05);
+  --break-bg:rgba(120,80,0,0.2); --break-text:#fbbf24;
+  --locked-bg:rgba(67,97,238,0.15); --conflict-bg:rgba(239,68,68,0.15);
+}
+body.dark-mode .container{box-shadow:0 8px 40px rgba(0,0,0,.4)}
+body.dark-mode input,body.dark-mode select,body.dark-mode textarea{background:rgba(255,255,255,0.07)!important;color:var(--text)!important;border-color:var(--border)!important;}
+body.dark-mode .la-row{background:rgba(255,255,255,0.05)!important}
+body.dark-mode .la-row:hover{background:rgba(255,255,255,0.09)!important}
+body.dark-mode tbody td:first-child{background:rgba(255,255,255,0.04)!important}
+body.dark-mode .stream-block{background:rgba(255,255,255,0.04)!important}
+body.dark-mode thead th{background:var(--accent-dark)!important}
+body.dark-mode .btn-add-la{color:var(--accent-2)}
+body.dark-mode .level-info-bar{background:rgba(67,97,238,0.15)!important}
+.school-details{display:flex;gap:.75rem 1rem;flex-wrap:wrap;align-items:center;justify-content:center;background:var(--section-bg);padding:.85rem 1.2rem;border-radius:var(--radius);border:1px solid var(--border);}
+.school-details label{font-weight:700;font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.school-details input{padding:.55rem .9rem;border:1.5px solid var(--border);border-radius:10px;font-size:.88rem;font-family:inherit;background:rgba(255,255,255,.8);min-width:140px;color:var(--text);transition:border-color var(--t),box-shadow var(--t),background var(--t);}
+.school-details input:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3.5px rgba(67,97,238,.13)}
+.logo-wrap{display:flex;align-items:center;gap:.5rem}
+.logo-preview{width:36px;height:36px;border-radius:8px;object-fit:contain;display:none;border:1px solid var(--border)}
+.logo-label{cursor:pointer;font-size:.75rem;font-weight:700;color:var(--accent);background:rgba(67,97,238,.07);border:1.5px dashed rgba(67,97,238,.3);border-radius:8px;padding:.3rem .7rem;transition:var(--t);}
+.logo-label:hover{background:rgba(67,97,238,.13)}
+#logoInput{display:none}
+.level-selector{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;justify-content:center}
+.level-selector label{font-weight:800;font-size:.82rem;text-transform:uppercase;letter-spacing:.5px}
+.level-selector select{padding:.65rem 1.1rem;border:1.5px solid var(--border);border-radius:var(--radius);font-size:.95rem;font-family:inherit;font-weight:600;background:rgba(255,255,255,.85);color:var(--text);cursor:pointer;min-width:210px;box-shadow:0 2px 8px rgba(67,97,238,.08);transition:border-color var(--t),box-shadow var(--t);}
+.level-selector select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3.5px rgba(67,97,238,.13)}
+.level-info-bar{font-size:.78rem;color:var(--accent);font-weight:600;background:rgba(67,97,238,.07);border:1px solid rgba(67,97,238,.15);padding:.35rem 1rem;border-radius:30px;text-align:center;}
+.section-title{font-weight:800;font-size:.77rem;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:.4rem;display:flex;align-items:center;gap:.5rem;}
+.section-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(67,97,238,.2),transparent);border-radius:2px}
+.la-header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem;flex-wrap:wrap;gap:.4rem}
+.la-col-labels{display:flex;gap:.45rem;padding:0 .6rem;font-size:.68rem;font-weight:700;color:var(--subtle);text-transform:uppercase;letter-spacing:.4px;}
+.la-col-labels span:nth-child(1){flex:2 1 140px;min-width:110px}
+.la-col-labels span:nth-child(2){flex:0 0 110px}
+.la-col-labels span:nth-child(3){flex:0 0 80px}
+.la-col-labels span:nth-child(4){flex:1 1 110px;min-width:90px}
+.la-col-labels span:nth-child(5){flex:0 0 55px}
+.learning-areas-container{display:flex;flex-direction:column;gap:.4rem}
+.la-row{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;padding:.5rem .6rem;background:rgba(255,255,255,.6);border-radius:10px;border:1.5px solid var(--border);transition:background var(--t),box-shadow var(--t),border-color var(--t);animation:rowSlideIn .18s ease;}
+.la-row:hover{background:rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(67,97,238,.07)}
+.la-row.locked-row{border-color:rgba(67,97,238,.4);background:var(--locked-bg)}
+@keyframes rowSlideIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.la-row input,.la-row select{padding:.46rem .7rem;border:1.5px solid var(--border);border-radius:8px;font-size:.83rem;font-family:inherit;background:rgba(255,255,255,.8);color:var(--text);transition:border-color var(--t),box-shadow var(--t);}
+.la-row input:focus,.la-row select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(67,97,238,.12);background:#fff}
+.la-row .la-name{flex:2 1 140px;min-width:110px}
+.la-row .la-category{flex:0 0 110px}
+.la-row .la-freq{flex:0 0 80px}
+.la-row .teacher-input{flex:1 1 110px;min-width:90px}
+.btn-remove-la{background:rgba(239,68,68,.08);color:#dc2626;border:1.5px solid rgba(239,68,68,.2);border-radius:8px;padding:.42rem .62rem;cursor:pointer;font-weight:700;font-size:.8rem;flex:0 0 auto;transition:background var(--t),transform var(--t);}
+.btn-remove-la:hover{background:rgba(239,68,68,.15);transform:scale(1.08)}
+.btn-add-la{align-self:flex-start;margin-top:.3rem;padding:.5rem 1.2rem;font-weight:700;font-size:.79rem;border:2px dashed rgba(67,97,238,.3);border-radius:9px;background:rgba(67,97,238,.04);cursor:pointer;color:var(--accent);font-family:inherit;transition:background var(--t),border-color var(--t),transform var(--t);}
+.btn-add-la:hover{background:rgba(67,97,238,.10);border-color:var(--accent);transform:translateY(-1px)}
+.hint{font-size:.68rem;color:#94a3b8;margin-top:.2rem;display:block}
+.adv-row{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start}
+.adv-group{flex:1;min-width:220px;display:flex;flex-direction:column;gap:.3rem}
+.adv-group label{font-weight:700;font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.adv-group select,.adv-group input[type=text]{padding:.55rem .8rem;border:1.5px solid var(--border);border-radius:10px;font-size:.85rem;font-family:inherit;background:rgba(255,255,255,.8);color:var(--text);transition:border-color var(--t),box-shadow var(--t);}
+.adv-group select:focus,.adv-group input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(67,97,238,.12)}
+.color-settings{display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center;justify-content:center;background:var(--section-bg);padding:.8rem 1.2rem;border-radius:var(--radius);border:1px solid var(--border);}
+.color-item{display:flex;align-items:center;gap:.4rem}
+.color-item label{font-weight:700;font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.color-settings input[type=color]{width:34px;height:28px;border:none;border-radius:7px;cursor:pointer;padding:1px;background:transparent}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:.85rem}
+@media(max-width:650px){.input-grid{grid-template-columns:1fr}}
+.input-group{display:flex;flex-direction:column;gap:.28rem}
+.input-group label{font-weight:700;font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.input-group textarea{padding:.65rem .9rem;border:1.5px solid var(--border);border-radius:10px;font-size:.85rem;font-family:'DM Mono',monospace;background:rgba(255,255,255,.75);color:var(--text);resize:vertical;min-height:58px;width:100%;transition:border-color var(--t),box-shadow var(--t),background var(--t);}
+.input-group textarea:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3.5px rgba(67,97,238,.12)}
+.btn-row{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.btn{padding:.8rem 1.8rem;font-weight:800;font-size:.9rem;font-family:inherit;border:none;border-radius:13px;cursor:pointer;transition:transform var(--t),box-shadow var(--t),background var(--t),opacity var(--t);letter-spacing:.1px;display:inline-flex;align-items:center;gap:.4rem;}
+.btn-generate{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 6px 22px rgba(67,97,238,.32)}
+.btn-generate:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 10px 28px rgba(67,97,238,.42)}
+.btn-generate:active{transform:translateY(0) scale(.99)}
+.btn-generate.generating{opacity:.82;cursor:wait}
+.btn-print{background:linear-gradient(135deg,#e07b00,#f59e0b);color:#fff;box-shadow:0 6px 22px rgba(224,123,0,.28);display:none}
+.btn-print:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 10px 28px rgba(224,123,0,.38)}
+.btn-excel{background:linear-gradient(135deg,#166534,#16a34a);color:#fff;box-shadow:0 6px 22px rgba(22,101,52,.28);display:none}
+.btn-excel:hover{transform:translateY(-2px) scale(1.02)}
+.btn-save{background:linear-gradient(135deg,#0f172a,#334155);color:#fff;box-shadow:0 6px 22px rgba(15,23,42,.25)}
+.btn-save:hover{transform:translateY(-2px) scale(1.02)}
+.btn-save:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-load{background:rgba(255,255,255,.85);color:var(--text);border:1.5px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.btn-load:hover{background:#fff;transform:translateY(-1px)}
+.btn-undo{background:rgba(239,68,68,.1);color:#dc2626;border:1.5px solid rgba(239,68,68,.25);display:none}
+.btn-undo:hover{background:rgba(239,68,68,.18);transform:translateY(-1px)}
+.btn-teacher-view{background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;box-shadow:0 6px 22px rgba(124,58,237,.28);display:none}
+.btn-teacher-view:hover{transform:translateY(-2px) scale(1.02)}
+.conflict-badge{display:none;align-items:center;gap:.4rem;background:rgba(239,68,68,.1);border:1.5px solid rgba(239,68,68,.3);color:#dc2626;border-radius:30px;padding:.3rem .8rem;font-size:.75rem;font-weight:700;animation:pulse .8s ease infinite alternate;}
+@keyframes pulse{from{opacity:.8}to{opacity:1}}
+.error-msg{text-align:center;color:var(--danger);font-weight:600;font-size:.86rem;min-height:1.1rem;padding:0 .5rem}
+.tt-toast-wrap{position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;align-items:center;gap:.45rem;pointer-events:none;max-width:min(420px,calc(100vw - 2rem))}
+.tt-toast{pointer-events:auto;padding:.65rem 1.15rem;border-radius:12px;font-size:.84rem;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,.12);animation:fadeInUp .22s ease both;border:1.5px solid var(--border);background:var(--card);color:var(--text);backdrop-filter:var(--glass)}
+.tt-toast.err{border-color:rgba(239,68,68,.35);background:rgba(254,242,242,.95);color:#b91c1c}
+.tt-toast.ok{border-color:rgba(14,159,110,.35);background:rgba(236,253,245,.95);color:#047857}
+body.dark-mode .tt-toast.err{background:rgba(60,20,20,.92);color:#fecaca}
+body.dark-mode .tt-toast.ok{background:rgba(15,40,30,.92);color:#6ee7b7}
+.paste-modal textarea{min-height:160px;font-family:'DM Mono',monospace;font-size:.8rem;width:100%;padding:.65rem .85rem;border:1.5px solid var(--border);border-radius:10px;background:rgba(255,255,255,.85);color:var(--text);resize:vertical}
+body.dark-mode .paste-modal textarea{background:rgba(255,255,255,.07);color:var(--text)}
+.paste-modal .paste-actions{display:flex;gap:.6rem;margin-top:1rem;justify-content:flex-end;flex-wrap:wrap}
+.paste-modal .paste-hint{font-size:.72rem;color:var(--muted);margin-top:.35rem}
+.timetables-container{display:flex;flex-direction:column;gap:1.75rem}
+.empty-state{text-align:center;padding:2.5rem 1rem;color:#94a3b8;font-size:.9rem;font-weight:500;border:2px dashed rgba(148,163,184,.3);border-radius:var(--radius);background:rgba(248,250,252,.5);}
+.empty-state .empty-icon{font-size:2.4rem;display:block;margin-bottom:.5rem}
+.stream-block{background:rgba(248,250,252,.65);backdrop-filter:blur(8px);border-radius:var(--radius-lg);padding:1.1rem 1rem 1rem;border:1px solid var(--border);box-shadow:0 2px 12px rgba(67,97,238,.06);animation:fadeInUp .32s ease both;}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.stream-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;gap:.5rem}
+.stream-title{font-size:.97rem;font-weight:800;color:var(--text);display:flex;align-items:center;gap:.5rem;}
+.stream-title::before,.stream-title::after{content:'';flex:1;height:1.5px;background:linear-gradient(90deg,transparent,rgba(67,97,238,.18),transparent);border-radius:2px;}
+.stream-controls{display:flex;gap:.4rem;align-items:center}
+.view-toggle-btn{font-size:.72rem;font-weight:700;padding:.28rem .65rem;border-radius:8px;cursor:pointer;border:1.5px solid var(--border);background:rgba(255,255,255,.7);color:var(--muted);transition:var(--t);font-family:inherit;}
+.view-toggle-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.table-wrapper{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);box-shadow:0 1px 6px rgba(0,0,0,.04)}
+table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:520px}
+thead th{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;padding:.72rem .55rem;font-weight:700;text-align:center;font-size:.77rem;letter-spacing:.2px;position:sticky;top:0;z-index:2;}
+thead th:first-child{background:var(--accent-dark);text-align:left;padding-left:.85rem}
+tbody tr{transition:background var(--t)}
+tbody tr:hover td{background:rgba(67,97,238,.04)!important}
+tbody tr:hover td:first-child{background:rgba(67,97,238,.08)!important}
+tbody td{padding:.58rem .5rem;text-align:center;border-bottom:1px solid rgba(226,232,240,.7);transition:background var(--t);}
+tbody td:first-child{font-weight:700;background:rgba(247,250,252,.8);color:var(--muted);white-space:nowrap;font-family:'DM Mono',monospace;font-size:.74rem;text-align:left;padding-left:.85rem;}
+tbody tr:last-child td{border-bottom:none}
+.break-row td{background:var(--break-bg)!important;font-weight:700;color:var(--break-text);letter-spacing:1.5px;font-size:.74rem}
+.subject-cell{display:block;font-weight:700;font-size:.82rem}
+.teacher-tag{display:block;font-size:.64rem;color:var(--muted);margin-top:1px;font-style:italic}
+.cat-core{color:var(--core-color)}.cat-practical{color:var(--practical-color)}.cat-activity{color:var(--activity-color)}
+td.cell-locked{background:var(--locked-bg)!important;position:relative}
+td.cell-locked::after{content:'🔒';position:absolute;top:2px;right:3px;font-size:.6rem;opacity:.5}
+td.cell-conflict{background:var(--conflict-bg)!important;border:1.5px solid var(--conflict-border)!important}
+td.cell-conflict .subject-cell{color:var(--danger)}
+.cell-edit-wrap{position:relative;cursor:pointer}
+.cell-edit-wrap:hover .edit-hint{opacity:1}
+.edit-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(67,97,238,.08);border-radius:4px;font-size:.65rem;font-weight:700;color:var(--accent);opacity:0;transition:opacity .15s;pointer-events:none;}
+.card-view{display:none;flex-direction:column;gap:.6rem}
+.card-view.active{display:flex}
+.table-view.hidden{display:none}
+.day-card{background:rgba(255,255,255,.7);border-radius:12px;border:1px solid var(--border);overflow:hidden}
+.day-card-header{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;padding:.55rem .9rem;font-weight:800;font-size:.85rem;}
+.day-card-body{display:flex;flex-direction:column;gap:0}
+.card-slot{display:flex;align-items:center;gap:.6rem;padding:.5rem .9rem;border-bottom:1px solid rgba(226,232,240,.5);}
+.card-slot:last-child{border-bottom:none}
+.card-time{font-family:'DM Mono',monospace;font-size:.7rem;color:var(--muted);min-width:90px;font-weight:500}
+.card-subject{font-weight:700;font-size:.82rem}
+.card-teacher{font-size:.65rem;color:var(--muted);font-style:italic}
+.card-break{padding:.4rem .9rem;background:var(--break-bg);color:var(--break-text);font-size:.72rem;font-weight:700;letter-spacing:1.2px;text-align:center;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;padding:1rem;}
+.modal-overlay.open{display:flex;animation:fadeIn .18s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--card);backdrop-filter:var(--glass);border:1.5px solid var(--card-border);border-radius:24px;padding:1.75rem;max-width:860px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem}
+.modal-title{font-size:1.1rem;font-weight:800}
+.modal-actions{display:flex;gap:.5rem;align-items:center;flex-shrink:0}
+.modal-close{background:rgba(239,68,68,.1);color:#dc2626;border:none;border-radius:8px;padding:.35rem .7rem;cursor:pointer;font-weight:700;font-size:.9rem;font-family:inherit;transition:var(--t);}
+.modal-close:hover{background:rgba(239,68,68,.2)}
+.btn-teacher-print{background:linear-gradient(135deg,#e07b00,#f59e0b);color:#fff;border:none;border-radius:8px;padding:.35rem .8rem;cursor:pointer;font-weight:700;font-size:.82rem;font-family:inherit;display:inline-flex;align-items:center;gap:.3rem;transition:var(--t);box-shadow:0 3px 10px rgba(224,123,0,.25);}
+.btn-teacher-print:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(224,123,0,.38)}
+.btn-teacher-print:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.teacher-select-wrap{margin-bottom:1rem}
+.teacher-select-wrap select{padding:.6rem 1rem;border:1.5px solid var(--border);border-radius:10px;font-size:.9rem;font-family:inherit;background:rgba(255,255,255,.8);color:var(--text);min-width:220px;cursor:pointer;}
+.teacher-table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+.teacher-table-wrap table{min-width:400px}
+.cell-modal{background:var(--card);backdrop-filter:var(--glass);border:1.5px solid var(--card-border);border-radius:20px;padding:1.4rem;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+.cell-modal h3{font-size:1rem;font-weight:800;margin-bottom:1rem}
+.cell-form{display:flex;flex-direction:column;gap:.75rem}
+.cell-form label{font-weight:700;font-size:.76rem;color:var(--muted);text-transform:uppercase}
+.cell-form select,.cell-form input{padding:.55rem .8rem;border:1.5px solid var(--border);border-radius:9px;font-size:.88rem;font-family:inherit;background:rgba(255,255,255,.85);color:var(--text);width:100%;}
+.cell-form-btns{display:flex;gap:.6rem;margin-top:.3rem}
+.cell-btn{flex:1;padding:.65rem;font-weight:700;font-size:.83rem;font-family:inherit;border:none;border-radius:10px;cursor:pointer;transition:var(--t);}
+.cell-btn-save{background:var(--accent);color:#fff}
+.cell-btn-save:hover{background:var(--accent-dark)}
+.cell-btn-lock{background:rgba(67,97,238,.1);color:var(--accent);border:1.5px solid rgba(67,97,238,.25)}
+.cell-btn-lock:hover{background:rgba(67,97,238,.18)}
+.cell-btn-cancel{background:rgba(148,163,184,.15);color:var(--muted)}
+.cell-btn-cancel:hover{background:rgba(148,163,184,.25)}
+.legend{display:flex;gap:1.2rem;justify-content:center;font-size:.73rem;font-weight:700;flex-wrap:wrap;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:.35rem}
+.legend-dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.legend-dot.core{background:var(--core-color)}.legend-dot.practical{background:var(--practical-color)}.legend-dot.activity{background:var(--activity-color)}.legend-dot.locked{background:var(--accent);opacity:.6}.legend-dot.conflict{background:var(--danger);opacity:.7}
+.footer-note{font-size:.7rem;color:#94a3b8;text-align:center;font-weight:500}
+.print-school-info{display:none}
+.print-logo{max-height:60px;margin-bottom:.5rem}
+@media print{
+  body{background:white;padding:0}
+  body::before{display:none}
+  .container{box-shadow:none;padding:1cm;max-width:100%;background:white;backdrop-filter:none;border:none}
+  .header,.level-selector,.level-info-bar,.learning-areas-container,.btn-add-la,.input-grid,.btn-row,.error-msg,.color-settings,.legend,.footer-note,.school-details,.empty-state,.adv-row,.la-header-row,.conflict-badge,.modal-overlay,.tt-toast-wrap{display:none!important}
+  .print-school-info{display:block!important;text-align:center;margin-bottom:1rem;border-bottom:2px solid #2d3748;padding-bottom:.5rem}
+  .print-school-info h2{font-size:1.4rem;margin:0}
+  .print-school-info p{font-size:.9rem;color:#4a5568;margin:.2rem 0}
+  .timetables-container{gap:1.5rem}
+  .stream-block{break-inside:avoid;background:white;border:1px solid #ccc}
+  .stream-controls,.view-toggle-btn,.card-view{display:none!important}
+  .table-view.hidden{display:block!important}
+  table{font-size:10pt;min-width:auto}
+  thead th{background:#2d3748!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  td.cell-conflict{border:2px solid #ef4444!important;background:#fee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media(max-width:600px){
+  .container{padding:1.2rem .9rem 1.75rem;border-radius:20px}
+  .header h1{font-size:1.4rem}
+  .btn{padding:.72rem 1.3rem;font-size:.85rem}
+  .la-col-labels{display:none}
+  .modal-actions{flex-direction:column;gap:.35rem;align-items:flex-end}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-row">
+      <h1>📅 CBC Timetable <span>Pro</span></h1>
+      <div class="dark-toggle" id="darkToggle" title="Toggle dark mode">
+        <div class="toggle-knob" id="toggleKnob"></div>
+        🌙 Dark
+      </div>
+    </div>
+    <span class="badge">✦ Collision‑Proof · All Levels · Multi‑Stream · Pro</span>
+  </div>
+  <div class="school-details">
+    <div class="logo-wrap">
+      <img id="logoPreview" class="logo-preview" src="" alt="Logo">
+      <label class="logo-label" for="logoInput">📷 Logo</label>
+      <input type="file" id="logoInput" accept="image/*">
+    </div>
+    <label>🏫 School:</label>
+    <input type="text" id="schoolName" placeholder="Little Bloom Academy">
+    <label>📋 Sub‑streams:</label>
+    <input type="text" id="subStreamsInput" placeholder="A, B, C" value="A, B, C">
+    <label>👩‍🏫 Class Teacher:</label>
+    <input type="text" id="classTeacher" placeholder="Mrs. Mwangi">
+  </div>
+  <div class="level-selector">
+    <label>🎓 Level:</label>
+    <select id="levelSelect">
+      <option value="pre-primary">🖍️ Pre‑Primary</option>
+      <option value="lower-primary" selected>📘 Lower Primary</option>
+      <option value="upper-primary">📙 Upper Primary</option>
+      <option value="junior-secondary">📕 Junior Secondary</option>
+    </select>
+  </div>
+  <div class="level-info-bar" id="levelInfo">📘 Lower Primary — Balanced mix · daily activity required · 35‑min lessons</div>
+  <div>
+    <div class="la-header-row">
+      <div class="section-title" style="margin-bottom:0">📚 Learning Areas</div>
+    </div>
+    <div class="la-col-labels">
+      <span>Subject Name</span><span>Category</span><span>Freq/wk</span><span>Teacher</span><span></span>
+    </div>
+    <div class="learning-areas-container" id="learningAreasContainer"></div>
+    <button class="btn-add-la" id="btnAddLA">+ Add Learning Area</button>
+    <span class="hint">Freq/wk = how many times per week (0 = auto). Teacher optional.</span>
+  </div>
+  <div>
+    <div class="section-title">⚙️ Advanced Options</div>
+    <div class="adv-row">
+      <div class="adv-group">
+        <label>📆 Days</label>
+        <textarea id="daysInput" rows="2">Monday, Tuesday, Wednesday, Thursday, Friday</textarea>
+        <span class="hint">Comma separated</span>
+      </div>
+      <div class="adv-group">
+        <label>⏰ Time Slots</label>
+        <textarea id="slotsInput" rows="3">8:00-8:35, 8:35-9:10, 9:10-9:45, 9:45-10:20, 10:50-11:25, 11:25-12:00, 12:00-12:35</textarea>
+        <span class="hint">Comma separated · auto‑updated on level change</span>
+      </div>
+    </div>
+  </div>
+  <div class="color-settings">
+    <div class="color-item"><label>Core:</label><input type="color" id="coreColor" value="#1d6fce"></div>
+    <div class="color-item"><label>Practical:</label><input type="color" id="practicalColor" value="#0e9f6e"></div>
+    <div class="color-item"><label>Activity:</label><input type="color" id="activityColor" value="#e07b00"></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-generate" id="generateBtn">✨ Generate All Streams</button>
+    <button class="btn btn-undo" id="undoBtn">↩ Undo</button>
+    <button class="btn btn-load" id="loadBtn">📂 Load JSON</button>
+    <button class="btn btn-load" id="pasteJsonBtn" type="button">📋 Paste JSON</button>
+    <button class="btn btn-save" id="saveBtn" type="button">💾 Save JSON</button>
+    <input type="file" id="loadInput" accept=".json,application/json" style="display:none">
+  </div>
+  <div class="btn-row" id="postGenBtns" style="display:none">
+    <button class="btn btn-print" id="printBtn" style="display:inline-flex">🖨️ Print / PDF</button>
+    <button class="btn btn-excel" id="excelBtn" style="display:inline-flex">📊 Export Excel</button>
+    <button class="btn btn-teacher-view" id="teacherViewBtn" style="display:inline-flex">👩‍🏫 Teacher View</button>
+  </div>
+  <div style="display:flex;align-items:center;justify-content:center;gap:.75rem;flex-wrap:wrap">
+    <div class="error-msg" id="errorMsg"></div>
+    <div class="conflict-badge" id="conflictBadge">⚠️ <span id="conflictCount">0</span> teacher conflict(s) detected</div>
+  </div>
+  <div class="print-school-info" id="printSchoolInfo">
+    <img id="printLogo" class="print-logo" src="" alt="" style="display:none">
+    <h2 id="printSchoolName"></h2>
+    <p id="printStreamTeacher"></p>
+  </div>
+  <div class="timetables-container" id="timetablesContainer"></div>
+  <div class="legend">
+    <span><span class="legend-dot core"></span>Core</span>
+    <span><span class="legend-dot practical"></span>Practical</span>
+    <span><span class="legend-dot activity"></span>Activity</span>
+    <span><span class="legend-dot locked"></span>Locked</span>
+    <span><span class="legend-dot conflict"></span>Conflict</span>
+  </div>
+  <p class="footer-note" id="footerNote">🔍 Rules adapt dynamically. Teachers are never double‑booked across streams in the same period. Click any cell to override or lock it.</p>
+</div>
+
+<div class="tt-toast-wrap" id="ttToastWrap" aria-live="polite"></div>
+
+<!-- PASTE JSON MODAL -->
+<div class="modal-overlay" id="pasteJsonModal">
+  <div class="modal paste-modal">
+    <div class="modal-header">
+      <div class="modal-title">📋 Paste timetable JSON</div>
+      <div class="modal-actions">
+        <button class="modal-close" id="closePasteModal" type="button">✕</button>
+      </div>
+    </div>
+    <textarea id="pasteJsonArea" placeholder='Paste JSON from Save JSON or a compatible export…' spellcheck="false"></textarea>
+    <p class="paste-hint">Must include learning areas (or a saved grid). Invalid files show an error toast.</p>
+    <div class="paste-actions">
+      <button class="cell-btn cell-btn-cancel" id="pasteJsonCancel" type="button">Cancel</button>
+      <button class="cell-btn cell-btn-save" id="pasteJsonApply" type="button">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEACHER VIEW MODAL -->
+<div class="modal-overlay" id="teacherModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">👩‍🏫 Teacher Schedule View</div>
+      <div class="modal-actions">
+        <button class="btn-teacher-print" id="printTeacherBtn" disabled title="Select a teacher first">🖨️ Print Schedule</button>
+        <button class="modal-close" id="closeTeacherModal">✕ Close</button>
+      </div>
+    </div>
+    <div class="teacher-select-wrap">
+      <select id="teacherSelect"><option value="">— Select a teacher —</option></select>
+    </div>
+    <div class="teacher-table-wrap" id="teacherTableWrap">
+      <div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.85rem">Select a teacher above to see their schedule.</div>
+    </div>
+  </div>
+</div>
+
+<!-- CELL EDIT MODAL -->
+<div class="modal-overlay" id="cellModal">
+  <div class="cell-modal">
+    <h3 id="cellModalTitle">✏️ Edit Cell</h3>
+    <div class="cell-form">
+      <div><label>Subject</label><select id="cellSubjectSel"></select></div>
+      <div><label>Teacher (optional override)</label><input type="text" id="cellTeacherInput" placeholder="Leave blank for default"></div>
+      <div class="cell-form-btns">
+        <button class="cell-btn cell-btn-save" id="cellSaveBtn">✓ Apply</button>
+        <button class="cell-btn cell-btn-lock" id="cellLockBtn">🔒 Lock</button>
+        <button class="cell-btn cell-btn-cancel" id="cellCancelBtn">✕</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const levelSelect=$('levelSelect'),levelInfo=$('levelInfo');
+const laContainer=$('learningAreasContainer'),btnAddLA=$('btnAddLA');
+const daysInput=$('daysInput'),slotsInput=$('slotsInput');
+const generateBtn=$('generateBtn'),printBtn=$('printBtn');
+const excelBtn=$('excelBtn'),saveBtn=$('saveBtn');
+const loadBtn=$('loadBtn'),loadInput=$('loadInput');
+const undoBtn=$('undoBtn');
+const teacherViewBtn=$('teacherViewBtn');
+const errorMsg=$('errorMsg'),ttContainer=$('timetablesContainer');
+const footerNote=$('footerNote');
+const schoolNameEl=$('schoolName'),subStreamsEl=$('subStreamsInput');
+const classTeacherEl=$('classTeacher');
+const printSchoolName=$('printSchoolName'),printStreamTeacher=$('printStreamTeacher');
+const coreColorInput=$('coreColor'),practicalColorInput=$('practicalColor'),activityColorInput=$('activityColor');
+const conflictBadge=$('conflictBadge'),conflictCount=$('conflictCount');
+const postGenBtns=$('postGenBtns');
+const darkToggle=$('darkToggle');
+const logoInput=$('logoInput'),logoPreview=$('logoPreview'),printLogo=$('printLogo');
+const teacherModal=$('teacherModal'),closeTeacherModal=$('closeTeacherModal');
+const teacherSelect=$('teacherSelect'),teacherTableWrap=$('teacherTableWrap');
+const printTeacherBtn=$('printTeacherBtn');
+const cellModal=$('cellModal'),cellModalTitle=$('cellModalTitle');
+const cellSubjectSel=$('cellSubjectSel'),cellTeacherInput=$('cellTeacherInput');
+const cellSaveBtn=$('cellSaveBtn'),cellLockBtn=$('cellLockBtn'),cellCancelBtn=$('cellCancelBtn');
+const ttToastWrap=$('ttToastWrap');
+const pasteJsonModal=$('pasteJsonModal'),pasteJsonArea=$('pasteJsonArea'),pasteJsonBtn=$('pasteJsonBtn');
+const closePasteModal=$('closePasteModal'),pasteJsonCancel=$('pasteJsonCancel'),pasteJsonApply=$('pasteJsonApply');
+
+let currentLevel='lower-primary';
+let lastMultiTimetable=null;
+let history=[];
+let logoDataURL=null;
+let lockedCells={};
+let overrideCells={};
+let editingCell=null;
+let currentAreas=[];
+let lastTeacherPrintData=null;
+
+const parseCSV=str=>str.split(',').map(s=>s.trim()).filter(s=>s.length>0);
+const escapeHTML=str=>{const d=document.createElement('div');d.appendChild(document.createTextNode(str));return d.innerHTML;};
+const cellKey=(stream,dayIdx,rowIdx)=>`${stream}:${dayIdx}:${rowIdx}`;
+
+function showToast(msg,isError){
+  if(!ttToastWrap)return;
+  const el=document.createElement('div');
+  el.className='tt-toast '+(isError?'err':'ok');
+  el.textContent=msg;
+  ttToastWrap.appendChild(el);
+  const t=setTimeout(()=>{el.remove();},isError?5200:3200);
+  el.addEventListener('click',()=>{clearTimeout(t);el.remove();});
+}
+
+function normalizeStringList(val){
+  if(Array.isArray(val))return val.map(s=>String(s).trim()).filter(Boolean);
+  if(typeof val==='string')return parseCSV(val);
+  return[];
+}
+
+function validateLearningAreas(areas){
+  if(!Array.isArray(areas)||!areas.length)return false;
+  return areas.every(a=>a&&typeof a==='object'&&String(a.name||'').trim().length>0);
+}
+
+function validateTimetableData(td,days){
+  if(!td||typeof td!=='object'||Array.isArray(td))return false;
+  if(!Array.isArray(days)||!days.length)return false;
+  const streams=Object.keys(td);
+  if(!streams.length)return false;
+  for(const stream of streams){
+    const rows=td[stream];
+    if(!Array.isArray(rows)||!rows.length)return false;
+    for(const row of rows){
+      if(row.type==='period'){
+        if(!Array.isArray(row.cells)||row.cells.length!==days.length)return false;
+        for(const c of row.cells){
+          if(!c||typeof c!=='object')return false;
+          if(c.area!=null&&(typeof c.area!=='object'||!c.area.name))return false;
+        }
+      }else if(row.type==='break'){
+        if(!Array.isArray(row.cells)||row.cells.length!==days.length)return false;
+      }
+    }
+  }
+  return true;
+}
+
+function slotsFromTimetableData(td){
+  const first=Object.keys(td).find(k=>Array.isArray(td[k]));
+  if(!first)return[];
+  return td[first].filter(r=>r.type==='period').map(r=>r.timeLabel||'');
+}
+
+function areasFromTimetableData(td){
+  const map=new Map();
+  Object.values(td).forEach(rows=>{
+    if(!Array.isArray(rows))return;
+    rows.forEach(row=>{
+      if(row.type!=='period'||!Array.isArray(row.cells))return;
+      row.cells.forEach(c=>{
+        if(!c||!c.area||!String(c.area.name||'').trim())return;
+        const name=String(c.area.name).trim();
+        if(map.has(name))return;
+        const cat=c.area.category==='practical'||c.area.category==='activity'?c.area.category:'core';
+        const teacher=String(c.teacher||c.area.teacher||'').trim();
+        map.set(name,{name,category:cat,teacher,freq:0});
+      });
+    });
+  });
+  return[...map.values()];
+}
+
+function buildExportPayload(){
+  const days=normalizeStringList(daysInput.value);
+  const slots=parseCSV(slotsInput.value);
+  const subStreams=parseCSV(subStreamsEl.value);
+  const payload={
+    version:2,
+    level:currentLevel,
+    school:schoolNameEl.value.trim(),
+    classTeacher:classTeacherEl.value.trim(),
+    subStreams,
+    days,
+    slots,
+    areas:collectLearningAreas(),
+    lockedCells:JSON.parse(JSON.stringify(lockedCells)),
+    overrideCells:JSON.parse(JSON.stringify(overrideCells)),
+    colors:{core:coreColorInput.value,practical:practicalColorInput.value,activity:activityColorInput.value},
+  };
+  if(lastMultiTimetable&&lastMultiTimetable.timetableData){
+    payload.timetableData=JSON.parse(JSON.stringify(lastMultiTimetable.timetableData));
+    payload.days=lastMultiTimetable.days.slice();
+    payload.subStreams=lastMultiTimetable.streams.slice();
+  }
+  return payload;
+}
+
+function applyTimetablePayload(p,opts){
+  const quiet=opts&&opts.quiet;
+  const err=m=>{if(!quiet){errorMsg.textContent=m;showToast(m,true);}return false;};
+  if(!p||typeof p!=='object'||Array.isArray(p))return err('⚠️ Invalid JSON: expected an object.');
+  const days=normalizeStringList(p.days);
+  if(!days.length)return err('⚠️ Invalid JSON: "days" must be a non-empty list.');
+  const hasGrid=p.timetableData&&typeof p.timetableData==='object'&&!Array.isArray(p.timetableData);
+  let areas=Array.isArray(p.areas)?p.areas:null;
+  if(hasGrid&&!validateLearningAreas(areas)){
+    areas=areasFromTimetableData(p.timetableData);
+  }
+  if(!hasGrid&&!validateLearningAreas(areas))return err('⚠️ Invalid JSON: add at least one learning area with a name, or include timetableData.');
+  if(hasGrid&&!validateLearningAreas(areas))return err('⚠️ Invalid JSON: could not read subjects from timetableData.');
+  if(p.level&&levelConfigs[p.level]){
+    currentLevel=p.level;
+    levelSelect.value=p.level;
+    levelInfo.textContent=levelConfigs[p.level].info;
+    footerNote.textContent=`🔍 Active rules: ${levelConfigs[p.level].info}`;
+  }
+  const slotsArr=normalizeStringList(p.slots);
+  if(slotsArr.length)slotsInput.value=slotsArr.join(', ');
+  if(typeof p.school==='string')schoolNameEl.value=p.school;
+  if(typeof p.classTeacher==='string')classTeacherEl.value=p.classTeacher;
+  lockedCells=p.lockedCells&&typeof p.lockedCells==='object'&&!Array.isArray(p.lockedCells)?JSON.parse(JSON.stringify(p.lockedCells)):{};
+  overrideCells=p.overrideCells&&typeof p.overrideCells==='object'&&!Array.isArray(p.overrideCells)?JSON.parse(JSON.stringify(p.overrideCells)):{};
+  if(p.colors){
+    coreColorInput.value=p.colors.core||coreColorInput.value;
+    practicalColorInput.value=p.colors.practical||practicalColorInput.value;
+    activityColorInput.value=p.colors.activity||activityColorInput.value;
+    updateColors();
+  }
+  populateAreas(areas);
+  daysInput.value=days.join(', ');
+  const subFromFile=normalizeStringList(p.subStreams);
+  if(subFromFile.length)subStreamsEl.value=subFromFile.join(', ');
+  errorMsg.textContent='';
+  if(hasGrid){
+    if(!validateTimetableData(p.timetableData,days))return err('⚠️ Invalid JSON: timetableData does not match days/subjects shape.');
+    const derivedSlots=slotsFromTimetableData(p.timetableData);
+    if(derivedSlots.length)slotsInput.value=derivedSlots.join(', ');
+    const streamKeys=Object.keys(p.timetableData);
+    if(normalizeStringList(subStreamsEl.value).join('|')!==streamKeys.join('|'))subStreamsEl.value=streamKeys.join(', ');
+    currentAreas=collectLearningAreas();
+    lastMultiTimetable={streams:streamKeys,days:days.slice(),timetableData:JSON.parse(JSON.stringify(p.timetableData))};
+    lastTeacherPrintData=null;
+    history=[];undoBtn.style.display='none';
+    renderAllStreams(lastMultiTimetable.timetableData,lastMultiTimetable.days);
+    if(!quiet)showToast('Timetable loaded from JSON.',false);
+    return true;
+  }
+  const slots=parseCSV(slotsInput.value);
+  const subStreams=parseCSV(subStreamsEl.value);
+  if(!validateLearningAreas(collectLearningAreas()))return err('⚠️ No valid learning areas to generate.');
+  if(!slots.length)return err('⚠️ Enter at least one time slot.');
+  if(!subStreams.length)return err('⚠️ Enter at least one sub‑stream.');
+  currentAreas=collectLearningAreas();
+  lastTeacherPrintData=null;
+  const config=levelConfigs[currentLevel];
+  const timetableData=buildMultiTimetable(config,currentAreas,days,slots,subStreams);
+  history=[];undoBtn.style.display='none';
+  renderAllStreams(timetableData,days);
+  lastMultiTimetable={streams:subStreams,days,timetableData};
+  if(!quiet)showToast('JSON applied — timetable regenerated.',false);
+  return true;
+}
+
+function parseTimetableJsonText(text){
+  try{
+    const p=JSON.parse(text);
+    return{ok:true,payload:p};
+  }catch(e){
+    return{ok:false,error:'⚠️ Could not parse JSON. Check brackets and commas.'};
+  }
+}
+
+const levelConfigs={
+  'pre-primary':{
+    label:'🖍️ Pre‑Primary',info:'Short 30‑min lessons · mostly activities · max 2 core/day',
+    maxCorePerDay:2,requireActivityDaily:true,minActivityRatio:.5,preventTeacherClash:false,breakAfterPeriods:3,
+    defaultSlots:'8:00-8:30, 8:30-9:00, 9:00-9:30, 9:30-10:00, 10:30-11:00, 11:00-11:30',
+    defaultAreas:[
+      {name:'Language Activities',category:'activity',teacher:'',freq:0},
+      {name:'Mathematical Activities',category:'activity',teacher:'',freq:0},
+      {name:'Environmental Activities',category:'activity',teacher:'',freq:0},
+      {name:'Creative Arts',category:'activity',teacher:'',freq:0},
+      {name:'Music & Movement',category:'activity',teacher:'',freq:0},
+      {name:'Outdoor Play',category:'activity',teacher:'',freq:0},
+      {name:'CRE',category:'core',teacher:'',freq:0},
+      {name:'Psychomotor',category:'practical',teacher:'',freq:0},
+    ],
+  },
+  'lower-primary':{
+    label:'📘 Lower Primary',info:'Balanced mix · daily activity required · 35‑min lessons',
+    maxCorePerDay:4,requireActivityDaily:true,minActivityRatio:.15,preventTeacherClash:false,breakAfterPeriods:4,
+    defaultSlots:'8:00-8:35, 8:35-9:10, 9:10-9:45, 9:45-10:20, 10:50-11:25, 11:25-12:00, 12:00-12:35',
+    defaultAreas:[
+      {name:'English',category:'core',teacher:'Ms. Wanjiku',freq:5},
+      {name:'Kiswahili',category:'core',teacher:'Mr. Otieno',freq:5},
+      {name:'Mathematics',category:'core',teacher:'Dr. Kimani',freq:5},
+      {name:'Environmental Activities',category:'activity',teacher:'Ms. Achieng',freq:3},
+      {name:'Hygiene & Nutrition',category:'practical',teacher:'Mr. Mwangi',freq:2},
+      {name:'CRE',category:'core',teacher:'Mrs. Njeri',freq:2},
+      {name:'Creative Arts',category:'activity',teacher:'Ms. Chebet',freq:2},
+      {name:'Movement',category:'activity',teacher:'Mr. Kiplagat',freq:2},
+    ],
+  },
+  'upper-primary':{
+    label:'📙 Upper Primary',info:'Academic focus · max 4 core/day · 40‑min lessons',
+    maxCorePerDay:4,requireActivityDaily:false,minActivityRatio:0,preventTeacherClash:false,breakAfterPeriods:3,
+    defaultSlots:'8:00-8:40, 8:40-9:20, 9:20-10:00, 10:30-11:10, 11:10-11:50, 11:50-12:30, 2:00-2:40, 2:40-3:20',
+    defaultAreas:[
+      {name:'English',category:'core',teacher:'Ms. Wambui',freq:5},
+      {name:'Kiswahili',category:'core',teacher:'Mr. Omondi',freq:5},
+      {name:'Mathematics',category:'core',teacher:'Dr. Kamau',freq:5},
+      {name:'Science & Tech',category:'core',teacher:'Ms. Wanjiku',freq:4},
+      {name:'Social Studies',category:'core',teacher:'Mr. Otieno',freq:3},
+      {name:'CRE',category:'core',teacher:'Mrs. Njeri',freq:2},
+      {name:'Creative Arts',category:'practical',teacher:'Ms. Chebet',freq:2},
+      {name:'Agriculture',category:'practical',teacher:'Mr. Kiplagat',freq:2},
+      {name:'Home Science',category:'practical',teacher:'Ms. Achieng',freq:2},
+    ],
+  },
+  'junior-secondary':{
+    label:'📕 Junior Secondary',info:'Subject specialisation · no teacher clashes · 50‑min lessons',
+    maxCorePerDay:6,requireActivityDaily:false,minActivityRatio:0,preventTeacherClash:true,breakAfterPeriods:3,
+    defaultSlots:'8:00-8:50, 8:50-9:40, 9:40-10:30, 11:00-11:50, 11:50-12:40, 12:40-1:30, 2:10-3:00, 3:00-3:50',
+    defaultAreas:[
+      {name:'English',category:'core',teacher:'Ms. Wanjiku',freq:5},
+      {name:'Kiswahili',category:'core',teacher:'Mr. Otieno',freq:5},
+      {name:'Mathematics',category:'core',teacher:'Dr. Kimani',freq:5},
+      {name:'Integrated Science',category:'core',teacher:'Ms. Achieng',freq:4},
+      {name:'Health Education',category:'core',teacher:'Mr. Mwangi',freq:3},
+      {name:'Social Studies',category:'core',teacher:'Mrs. Njeri',freq:3},
+      {name:'Business Studies',category:'core',teacher:'Ms. Chebet',freq:3},
+      {name:'Agriculture',category:'practical',teacher:'Mr. Kiplagat',freq:2},
+      {name:'Computer Science',category:'practical',teacher:'Ms. Wambui',freq:2},
+      {name:'Creative Arts',category:'practical',teacher:'Mr. Omondi',freq:2},
+      {name:'Physical Education',category:'activity',teacher:'Mr. Kamau',freq:2},
+    ],
+  },
+};
+
+function collectLearningAreas(){
+  return Array.from(laContainer.querySelectorAll('.la-row')).map(row=>({
+    name:row.querySelector('.la-name').value.trim(),
+    category:row.querySelector('.la-category').value,
+    freq:parseInt(row.querySelector('.la-freq').value)||0,
+    teacher:row.querySelector('.la-teacher').value.trim(),
+  })).filter(a=>a.name);
+}
+
+function createLARow(d={name:'',category:'core',teacher:'',freq:0}){
+  const row=document.createElement('div');row.className='la-row';
+  const nameInp=document.createElement('input');nameInp.className='la-name';nameInp.placeholder='Subject name';nameInp.value=d.name;
+  const catSel=document.createElement('select');catSel.className='la-category';
+  catSel.innerHTML=`<option value="core" ${d.category==='core'?'selected':''}>Core</option><option value="practical" ${d.category==='practical'?'selected':''}>Practical</option><option value="activity" ${d.category==='activity'?'selected':''}>Activity</option>`;
+  const freqInp=document.createElement('input');freqInp.type='number';freqInp.className='la-freq';freqInp.min=0;freqInp.max=30;freqInp.placeholder='0=auto';freqInp.value=d.freq||0;freqInp.style.cssText='flex:0 0 80px;';
+  const teachInp=document.createElement('input');teachInp.className='la-teacher teacher-input';teachInp.placeholder='Teacher (optional)';teachInp.value=d.teacher||'';
+  const remBtn=document.createElement('button');remBtn.className='btn-remove-la';remBtn.textContent='✕';remBtn.title='Remove';
+  remBtn.addEventListener('click',()=>{
+    if(laContainer.querySelectorAll('.la-row').length<=1){nameInp.value='';teachInp.value='';catSel.value='core';return;}
+    row.remove();
+  });
+  row.append(nameInp,catSel,freqInp,teachInp,remBtn);
+  return row;
+}
+
+function populateAreas(arr){
+  laContainer.innerHTML='';
+  (arr&&arr.length?arr:[{}]).forEach(a=>laContainer.appendChild(createLARow(a)));
+}
+
+function updateColors(){
+  document.documentElement.style.setProperty('--core-color',coreColorInput.value);
+  document.documentElement.style.setProperty('--practical-color',practicalColorInput.value);
+  document.documentElement.style.setProperty('--activity-color',activityColorInput.value);
+}
+coreColorInput.addEventListener('input',updateColors);
+practicalColorInput.addEventListener('input',updateColors);
+activityColorInput.addEventListener('input',updateColors);
+darkToggle.addEventListener('click',()=>{
+  document.body.classList.toggle('dark-mode');
+  try{localStorage.setItem('ttDark',document.body.classList.contains('dark-mode')?'1':'')}catch(e){}
+});
+try{if(localStorage.getItem('ttDark')==='1')document.body.classList.add('dark-mode')}catch(e){}
+
+logoInput.addEventListener('change',()=>{
+  const file=logoInput.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{logoDataURL=e.target.result;logoPreview.src=logoDataURL;logoPreview.style.display='block';printLogo.src=logoDataURL;printLogo.style.display='block';};
+  reader.readAsDataURL(file);
+});
+
+function onLevelChange(){
+  if(lastMultiTimetable){
+    const ok=confirm('Changing level will reset learning areas and clear the timetable. Continue?');
+    if(!ok){levelSelect.value=currentLevel;return;}
+  }
+  currentLevel=levelSelect.value;
+  const cfg=levelConfigs[currentLevel];
+  levelInfo.textContent=cfg.info;
+  slotsInput.value=cfg.defaultSlots;
+  footerNote.textContent=`🔍 Active rules: ${cfg.info}`;
+  populateAreas(cfg.defaultAreas);
+  ttContainer.innerHTML='';postGenBtns.style.display='none';
+  errorMsg.textContent='';lastMultiTimetable=null;lockedCells={};overrideCells={};
+  history=[];undoBtn.style.display='none';conflictBadge.style.display='none';lastTeacherPrintData=null;
+}
+levelSelect.addEventListener('change',onLevelChange);
+btnAddLA.addEventListener('click',()=>laContainer.appendChild(createLARow()));
+
+function buildMultiTimetable(config,allAreas,days,timeSlots,subStreams){
+  const totalPeriods=timeSlots.length;
+  const rowSequence=[];
+  for(let i=0;i<totalPeriods;i++){
+    rowSequence.push({type:'period',label:timeSlots[i]});
+    if((i+1)%config.breakAfterPeriods===0&&i!==totalPeriods-1)
+      rowSequence.push({type:'break',label:'☕ Break'});
+  }
+  const totalDays=days.length;
+  const areaFreqMap=new Map();
+  allAreas.forEach(a=>{const desired=a.freq>0?Math.round(a.freq/totalDays*1):0;areaFreqMap.set(a.name,{daily:desired,weekly:a.freq});});
+  const maxSubjectUses=Math.max(3,Math.ceil(totalPeriods/Math.max(1,allAreas.length))+1);
+  const MAX_ATTEMPTS=500;
+  const dayAssignments={};
+  for(const day of days){
+    let success=false,attempt=0,dayStreamAssignments=null;
+    const dayIndex=days.indexOf(day);
+    while(attempt<MAX_ATTEMPTS&&!success){
+      attempt++;
+      const streamStates={};
+      subStreams.forEach(s=>{streamStates[s]={subjectCount:new Map(),categoryCount:{core:0,practical:0,activity:0},assignments:[]};});
+      let dayFailed=false;
+      for(let p=0;p<totalPeriods;p++){
+        const usedTeachersThisSlot=new Set();
+        subStreams.forEach(stream=>{const k=cellKey(stream,dayIndex,p);const locked=lockedCells[k]||overrideCells[k];if(locked&&locked.area&&locked.area.teacher)usedTeachersThisSlot.add(locked.area.teacher);});
+        const shuffledStreams=[...subStreams].sort(()=>Math.random()-.5);
+        for(const stream of shuffledStreams){
+          const state=streamStates[stream];
+          const k=cellKey(stream,dayIndex,p);
+          const forced=lockedCells[k]||overrideCells[k];
+          if(forced){const a=forced.area;state.assignments.push({area:a,teacher:forced.teacher||a.teacher});state.subjectCount.set(a.name,(state.subjectCount.get(a.name)||0)+1);state.categoryCount[a.category]++;continue;}
+          const prev=p>0?state.assignments[p-1]:null;
+          let allowed=allAreas.filter(area=>{
+            const used=state.subjectCount.get(area.name)||0;
+            if(used>=maxSubjectUses)return false;
+            if(prev&&area.name===prev.area.name)return false;
+            if(area.teacher&&prev&&area.teacher===prev.teacher)return false;
+            if(area.category==='core'&&state.categoryCount.core>=config.maxCorePerDay)return false;
+            if(area.teacher&&usedTeachersThisSlot.has(area.teacher))return false;
+            return true;
+          });
+          if(config.minActivityRatio>0&&p>=totalPeriods-3){const actSoFar=state.categoryCount.activity+state.categoryCount.practical;const needed=Math.ceil(totalPeriods*config.minActivityRatio);if(actSoFar<needed){const ao=allowed.filter(a=>a.category==='activity'||a.category==='practical');if(ao.length>0)allowed=ao;}}
+          if(config.requireActivityDaily&&p===totalPeriods-1&&state.categoryCount.activity===0&&state.categoryCount.practical===0){const ao=allowed.filter(a=>a.category==='activity'||a.category==='practical');if(ao.length>0)allowed=ao;}
+          if(allowed.length===0){dayFailed=true;break;}
+          let weighted=[];
+          allowed.forEach(a=>{const info=areaFreqMap.get(a.name);const dailyTarget=info&&info.daily>0?info.daily:1;const used=state.subjectCount.get(a.name)||0;const weight=Math.max(1,dailyTarget-used+1);for(let w=0;w<weight;w++)weighted.push(a);});
+          const chosen=weighted[Math.floor(Math.random()*weighted.length)];
+          state.assignments.push({area:chosen,teacher:chosen.teacher});
+          state.subjectCount.set(chosen.name,(state.subjectCount.get(chosen.name)||0)+1);
+          state.categoryCount[chosen.category]++;
+          if(chosen.teacher)usedTeachersThisSlot.add(chosen.teacher);
+        }
+        if(dayFailed)break;
+      }
+      if(!dayFailed){dayStreamAssignments={};subStreams.forEach(s=>{dayStreamAssignments[s]=streamStates[s].assignments;});success=true;}
+    }
+    if(!success){
+      const fb={};
+      subStreams.forEach(s=>{fb[s]={subjectCount:new Map(),categoryCount:{core:0,practical:0,activity:0},assignments:[]};});
+      for(let p=0;p<totalPeriods;p++){
+        const usedT=new Set();
+        const sh=[...subStreams].sort(()=>Math.random()-.5);
+        for(const stream of sh){
+          const state=fb[stream];
+          const k=cellKey(stream,days.indexOf(day),p);
+          const forced=lockedCells[k]||overrideCells[k];
+          if(forced){state.assignments.push({area:forced.area,teacher:forced.teacher||forced.area.teacher});continue;}
+          let allowed=allAreas.filter(a=>{if((state.subjectCount.get(a.name)||0)>=maxSubjectUses)return false;if(a.category==='core'&&state.categoryCount.core>=config.maxCorePerDay)return false;if(a.teacher&&usedT.has(a.teacher))return false;return true;});
+          if(allowed.length===0)allowed=allAreas.filter(a=>!a.teacher||!usedT.has(a.teacher));
+          if(allowed.length===0)allowed=allAreas;
+          const chosen=allowed[Math.floor(Math.random()*allowed.length)];
+          state.assignments.push({area:chosen,teacher:chosen.teacher});
+          state.subjectCount.set(chosen.name,(state.subjectCount.get(chosen.name)||0)+1);
+          state.categoryCount[chosen.category]++;
+          if(chosen.teacher)usedT.add(chosen.teacher);
+        }
+      }
+      dayStreamAssignments={};subStreams.forEach(s=>{dayStreamAssignments[s]=fb[s].assignments;});
+    }
+    dayAssignments[day]=dayStreamAssignments;
+  }
+  const streamTables={};
+  subStreams.forEach(s=>{streamTables[s]=[];});
+  for(const stream of subStreams){
+    const rows=streamTables[stream];
+    let periodIndex=0;
+    for(const rowDef of rowSequence){
+      if(rowDef.type==='break'){rows.push({timeLabel:rowDef.label,type:'break',cells:days.map(d=>({day:d,area:null,teacher:null}))});}
+      else{const cells=days.map(day=>{const assign=dayAssignments[day][stream][periodIndex];return{day,area:assign.area,teacher:assign.teacher};});rows.push({timeLabel:rowDef.label,type:'period',cells});periodIndex++;}
+    }
+  }
+  return streamTables;
+}
+
+function detectConflicts(streamTables,days,subStreams){
+  let conflicts=0;const conflictKeys=new Set();
+  const allStreams=Object.keys(streamTables);
+  const firstStream=streamTables[allStreams[0]];
+  const periodRows=firstStream.filter(r=>r.type==='period');
+  for(let dayIdx=0;dayIdx<days.length;dayIdx++){
+    for(let rowIdx=0;rowIdx<periodRows.length;rowIdx++){
+      const teacherMap=new Map();
+      for(const stream of allStreams){
+        const pRows=streamTables[stream].filter(r=>r.type==='period');
+        if(rowIdx>=pRows.length)continue;
+        const cell=pRows[rowIdx].cells[dayIdx];
+        if(cell&&cell.teacher){if(teacherMap.has(cell.teacher)){conflicts++;conflictKeys.add(cellKey(stream,dayIdx,rowIdx));conflictKeys.add(cellKey(teacherMap.get(cell.teacher),dayIdx,rowIdx));}else{teacherMap.set(cell.teacher,stream);}}
+      }
+    }
+  }
+  return{conflicts,conflictKeys};
+}
+
+function renderAllStreams(streamTables,days){
+  ttContainer.innerHTML='';
+  const subStreams=Object.keys(streamTables);
+  const{conflicts,conflictKeys}=detectConflicts(streamTables,days,subStreams);
+  if(conflicts>0){conflictBadge.style.display='flex';conflictCount.textContent=conflicts;}else{conflictBadge.style.display='none';}
+  subStreams.forEach((stream,streamIndex)=>{
+    const rows=streamTables[stream];
+    const block=document.createElement('div');block.className='stream-block';block.style.animationDelay=`${streamIndex*80}ms`;
+    const header=document.createElement('div');header.className='stream-header';
+    const titleDiv=document.createElement('div');titleDiv.className='stream-title';titleDiv.textContent=`📌 Stream ${stream}`;
+    const controls=document.createElement('div');controls.className='stream-controls';
+    const tableBtn=document.createElement('button');tableBtn.className='view-toggle-btn active';tableBtn.textContent='Table';tableBtn.dataset.view='table';
+    const cardBtn=document.createElement('button');cardBtn.className='view-toggle-btn';cardBtn.textContent='Cards';cardBtn.dataset.view='card';
+    controls.append(tableBtn,cardBtn);header.append(titleDiv,controls);block.appendChild(header);
+    const tableView=document.createElement('div');tableView.className='table-view';
+    const tableWrap=document.createElement('div');tableWrap.className='table-wrapper';
+    const table=document.createElement('table');
+    let headHTML='<thead><tr><th>Time Slot</th>';
+    days.forEach(d=>{headHTML+=`<th>${escapeHTML(d)}</th>`;});
+    headHTML+='</tr></thead>';
+    let bodyHTML='<tbody>';
+    let periodIdx=0;
+    rows.forEach((row)=>{
+      if(row.type==='break'){bodyHTML+=`<tr class="break-row"><td>${escapeHTML(row.timeLabel)}</td><td colspan="${days.length}" style="text-align:center;letter-spacing:1.5px;">— B R E A K —</td></tr>`;}
+      else{
+        bodyHTML+='<tr>';bodyHTML+=`<td>${escapeHTML(row.timeLabel)}</td>`;
+        row.cells.forEach((cell,dayIdx)=>{
+          const area=cell.area;const catClass=area?`cat-${area.category}`:'';
+          const k=cellKey(stream,dayIdx,periodIdx);const isLocked=!!lockedCells[k];const isConflict=conflictKeys.has(k);
+          let tdClass='';if(isLocked)tdClass+=' cell-locked';if(isConflict)tdClass+=' cell-conflict';
+          bodyHTML+=`<td class="${tdClass}" data-key="${escapeHTML(k)}" data-stream="${escapeHTML(stream)}" data-dayidx="${dayIdx}" data-rowidx="${periodIdx}"><div class="cell-edit-wrap"><span class="subject-cell ${catClass}">${escapeHTML(area?area.name:'—')}</span><span class="teacher-tag">${escapeHTML(cell.teacher||'')}</span><span class="edit-hint">✏️</span></div></td>`;
+        });
+        bodyHTML+='</tr>';periodIdx++;
+      }
+    });
+    bodyHTML+='</tbody>';table.innerHTML=headHTML+bodyHTML;
+    table.addEventListener('click',e=>{const td=e.target.closest('td[data-key]');if(!td)return;openCellModal(td,streamTables,days);});
+    tableWrap.appendChild(table);tableView.appendChild(tableWrap);block.appendChild(tableView);
+    const cardView=document.createElement('div');cardView.className='card-view';
+    days.forEach((day,dayIdx)=>{
+      const dayCard=document.createElement('div');dayCard.className='day-card';
+      const dh=document.createElement('div');dh.className='day-card-header';dh.textContent=day;dayCard.appendChild(dh);
+      const body=document.createElement('div');body.className='day-card-body';
+      rows.forEach(row=>{
+        if(row.type==='break'){const br=document.createElement('div');br.className='card-break';br.textContent='☕ Break';body.appendChild(br);}
+        else{const cell=row.cells[dayIdx];const slot=document.createElement('div');slot.className='card-slot';const t=document.createElement('div');t.className='card-time';t.textContent=row.timeLabel;const info=document.createElement('div');const sub=document.createElement('div');sub.className=`card-subject cat-${cell.area?cell.area.category:''}`;sub.textContent=cell.area?cell.area.name:'—';const tc=document.createElement('div');tc.className='card-teacher';tc.textContent=cell.teacher||'';info.append(sub,tc);slot.append(t,info);body.appendChild(slot);}
+      });
+      dayCard.appendChild(body);cardView.appendChild(dayCard);
+    });
+    block.appendChild(cardView);
+    [tableBtn,cardBtn].forEach(btn=>{btn.addEventListener('click',()=>{[tableBtn,cardBtn].forEach(b=>b.classList.remove('active'));btn.classList.add('active');if(btn.dataset.view==='card'){tableView.classList.add('hidden');cardView.classList.add('active');}else{tableView.classList.remove('hidden');cardView.classList.remove('active');}});});
+    ttContainer.appendChild(block);
+  });
+  postGenBtns.style.display='flex';
+}
+
+function openCellModal(td,streamTables,days){
+  const stream=td.dataset.stream;const dayIdx=parseInt(td.dataset.dayidx);const rowIdx=parseInt(td.dataset.rowidx);const k=td.dataset.key;const day=days[dayIdx];
+  const periodRows=streamTables[stream].filter(r=>r.type==='period');if(rowIdx>=periodRows.length)return;
+  const cell=periodRows[rowIdx].cells[dayIdx];
+  cellModalTitle.textContent=`✏️ ${stream} · ${day} · ${periodRows[rowIdx].timeLabel}`;
+  cellSubjectSel.innerHTML='';
+  currentAreas.forEach(a=>{const opt=document.createElement('option');opt.value=a.name;opt.textContent=`${a.name} (${a.category})`;if(cell.area&&a.name===cell.area.name)opt.selected=true;cellSubjectSel.appendChild(opt);});
+  cellTeacherInput.value=cell.teacher||'';
+  const isLocked=!!lockedCells[k];cellLockBtn.textContent=isLocked?'🔓 Unlock':'🔒 Lock';
+  editingCell={k,stream,dayIdx,rowIdx,streamTables,days};cellModal.classList.add('open');
+}
+
+cellSaveBtn.addEventListener('click',()=>{
+  if(!editingCell)return;const{k,streamTables,days}=editingCell;
+  const selName=cellSubjectSel.value;const area=currentAreas.find(a=>a.name===selName)||{name:selName,category:'core',teacher:''};
+  const teacher=cellTeacherInput.value.trim()||area.teacher;
+  overrideCells[k]={area,teacher};delete lockedCells[k];cellModal.classList.remove('open');triggerRerender(streamTables,days);
+});
+cellLockBtn.addEventListener('click',()=>{
+  if(!editingCell)return;const{k,streamTables,days}=editingCell;
+  if(lockedCells[k]){delete lockedCells[k];cellLockBtn.textContent='🔒 Lock';}
+  else{const selName=cellSubjectSel.value;const area=currentAreas.find(a=>a.name===selName)||{name:selName,category:'core',teacher:''};const teacher=cellTeacherInput.value.trim()||area.teacher;lockedCells[k]={area,teacher};delete overrideCells[k];}
+  cellModal.classList.remove('open');triggerRerender(streamTables,days);
+});
+cellCancelBtn.addEventListener('click',()=>cellModal.classList.remove('open'));
+cellModal.addEventListener('click',e=>{if(e.target===cellModal)cellModal.classList.remove('open');});
+
+function triggerRerender(streamTables,days){
+  renderAllStreams(streamTables,days);lastMultiTimetable={streams:Object.keys(streamTables),days,timetableData:streamTables};
+}
+
+teacherViewBtn.addEventListener('click',()=>{
+  if(!lastMultiTimetable)return;
+  const{timetableData,days}=lastMultiTimetable;
+  const teachers=new Set();
+  Object.values(timetableData).forEach(rows=>{rows.forEach(row=>{if(row.type==='period')row.cells.forEach(c=>{if(c.teacher)teachers.add(c.teacher);});});});
+  teacherSelect.innerHTML='<option value="">— Select a teacher —</option>';
+  [...teachers].sort().forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;teacherSelect.appendChild(o);});
+  teacherTableWrap.innerHTML='<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.85rem">Select a teacher above to see their schedule.</div>';
+  printTeacherBtn.disabled=true;lastTeacherPrintData=null;teacherModal.classList.add('open');
+});
+
+teacherSelect.addEventListener('change',()=>{
+  const teacher=teacherSelect.value;
+  if(!teacher||!lastMultiTimetable){teacherTableWrap.innerHTML='<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:.85rem">Select a teacher above to see their schedule.</div>';printTeacherBtn.disabled=true;lastTeacherPrintData=null;return;}
+  const{timetableData,days}=lastMultiTimetable;const streams=Object.keys(timetableData);
+  const periodRows=timetableData[streams[0]].filter(r=>r.type==='period');
+  let html='<table><thead><tr><th style="text-align:left;padding-left:.8rem;background:linear-gradient(135deg,#4361ee,#3a86ff);color:#fff;padding:.72rem .55rem;font-weight:700;font-size:.77rem">Slot</th>';
+  days.forEach(d=>{html+=`<th style="background:linear-gradient(135deg,#4361ee,#3a86ff);color:#fff;padding:.72rem .55rem;font-weight:700;font-size:.77rem;text-align:center">${escapeHTML(d)}</th>`;});
+  html+='</tr></thead><tbody>';
+  periodRows.forEach((row,pi)=>{
+    html+=`<tr><td style="font-family:'DM Mono',monospace;font-size:.74rem;white-space:nowrap;padding:.58rem .85rem;font-weight:700;color:#64748b;background:rgba(247,250,252,.8);border-bottom:1px solid rgba(226,232,240,.7)">${escapeHTML(row.timeLabel)}</td>`;
+    days.forEach((day,di)=>{
+      const matches=[];
+      streams.forEach(stream=>{const pr=timetableData[stream].filter(r=>r.type==='period');if(pi<pr.length){const cell=pr[pi].cells[di];if(cell&&cell.teacher===teacher)matches.push({stream,subject:cell.area?cell.area.name:'?',cat:cell.area?cell.area.category:'core'});}});
+      if(matches.length===0){html+=`<td style="color:#94a3b8;font-size:.75rem;text-align:center;padding:.58rem .5rem;border-bottom:1px solid rgba(226,232,240,.7)">—</td>`;}
+      else{
+        html+=`<td style="text-align:center;padding:.58rem .5rem;border-bottom:1px solid rgba(226,232,240,.7)">`;
+        matches.forEach(m=>{const catColors={core:'#1d6fce',practical:'#0e9f6e',activity:'#e07b00'};const col=catColors[m.cat]||'#1e2a38';html+=`<span style="display:block;font-weight:700;font-size:.82rem;color:${col}">${escapeHTML(m.subject)}</span><span style="display:block;font-size:.64rem;color:#64748b;font-style:italic">Stream ${escapeHTML(m.stream)}</span>`;});
+        html+=`</td>`;
+      }
+    });
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  teacherTableWrap.innerHTML=html;
+  printTeacherBtn.disabled=false;
+  lastTeacherPrintData={teacher,school:schoolNameEl.value.trim()||'School Name',level:levelInfo.textContent,days,tableHTML:html,logoDataURL};
+});
+
+closeTeacherModal.addEventListener('click',()=>teacherModal.classList.remove('open'));
+teacherModal.addEventListener('click',e=>{if(e.target===teacherModal)teacherModal.classList.remove('open');});
+
+printTeacherBtn.addEventListener('click',()=>{
+  if(!lastTeacherPrintData)return;
+  const{teacher,school,level,days,tableHTML,logoDataURL}=lastTeacherPrintData;
+  const today=new Date().toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const logoTag=logoDataURL?`<img src="${logoDataURL}" style="max-height:64px;margin-bottom:.5rem;display:block;margin-left:auto;margin-right:auto">`:'';
+  const printHTML=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${escapeHTML(teacher)} – Teacher Schedule</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#fff;color:#1e2a38;padding:1.5cm 2cm}
+  .print-header{text-align:center;padding-bottom:1rem;margin-bottom:1.25rem;border-bottom:3px solid #4361ee}
+  .print-header .school-name{font-size:1.5rem;font-weight:800;color:#1e2a38;margin-bottom:.2rem}
+  .print-header .doc-title{font-size:1rem;font-weight:700;color:#4361ee;margin-bottom:.15rem}
+  .print-header .teacher-name{font-size:1.25rem;font-weight:800;color:#1e2a38;margin-bottom:.2rem}
+  .print-header .meta{font-size:.78rem;color:#64748b;display:flex;justify-content:center;gap:1.5rem;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:9.5pt;margin-bottom:1.5rem}
+  thead th{background:#3451d1!important;color:#fff!important;padding:.6rem .5rem;font-weight:700;font-size:8.5pt;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  thead th:first-child{text-align:left;padding-left:.75rem}
+  tbody td{padding:.5rem .45rem;text-align:center;border-bottom:1px solid #e2e8f0}
+  tbody td:first-child{text-align:left;padding-left:.75rem;font-family:'DM Mono',monospace;font-size:8pt;color:#64748b;font-weight:700;white-space:nowrap;background:#f8fafc}
+  .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:8pt;color:#64748b;margin-bottom:.75rem}
+  .legend-item{display:flex;align-items:center;gap:.3rem;font-weight:600}
+  .legend-dot{width:9px;height:9px;border-radius:2px;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .print-footer{margin-top:1rem;padding-top:.75rem;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:7.5pt;color:#94a3b8}
+  </style></head><body>
+  <div class="print-header">${logoTag}<div class="school-name">${escapeHTML(school)}</div><div class="doc-title">Teacher Schedule</div><div class="teacher-name">👩‍🏫 ${escapeHTML(teacher)}</div><div class="meta"><span>📅 ${escapeHTML(today)}</span><span>📘 ${escapeHTML(level)}</span><span>📋 ${escapeHTML(String(days.length))} days/week</span></div></div>
+  <div class="legend"><div class="legend-item"><span class="legend-dot" style="background:#1d6fce"></span>Core</div><div class="legend-item"><span class="legend-dot" style="background:#0e9f6e"></span>Practical</div><div class="legend-item"><span class="legend-dot" style="background:#e07b00"></span>Activity</div><div class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span>Free</div></div>
+  ${tableHTML}
+  <div class="print-footer"><span>Generated by CBC Timetable Pro</span><span>${escapeHTML(school)} · ${escapeHTML(today)}</span></div>
+  <script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script>
+  </body></html>`;
+  const win=window.open('','_blank','width=900,height=700');
+  if(!win){alert('Pop-up blocked. Please allow pop-ups for this site.');return;}
+  win.document.write(printHTML);win.document.close();
+});
+
+function onGenerate(){
+  errorMsg.textContent='';conflictBadge.style.display='none';
+  const config=levelConfigs[currentLevel];
+  const areas=collectLearningAreas();
+  const days=parseCSV(daysInput.value);
+  const slots=parseCSV(slotsInput.value);
+  const subStreams=parseCSV(subStreamsEl.value);
+  if(!areas.length){errorMsg.textContent='⚠️ Please add at least one learning area.';return;}
+  if(!days.length){errorMsg.textContent='⚠️ Please enter at least one day.';return;}
+  if(!slots.length){errorMsg.textContent='⚠️ Please enter at least one time slot.';return;}
+  if(!subStreams.length){errorMsg.textContent='⚠️ Please enter at least one sub‑stream.';return;}
+  if(areas.length<2){errorMsg.textContent='⚠️ Add at least 2 learning areas for variety.';return;}
+  if(lastMultiTimetable){history.push(JSON.parse(JSON.stringify(lastMultiTimetable)));if(history.length>10)history.shift();undoBtn.style.display='inline-flex';}
+  currentAreas=areas;lastTeacherPrintData=null;
+  const timetableData=buildMultiTimetable(config,areas,days,slots,subStreams);
+  renderAllStreams(timetableData,days);
+  lastMultiTimetable={streams:subStreams,days,timetableData};
+}
+
+undoBtn.addEventListener('click',()=>{if(!history.length)return;const prev=history.pop();lastMultiTimetable=prev;renderAllStreams(prev.timetableData,prev.days);if(!history.length)undoBtn.style.display='none';});
+
+function setGenerating(v){if(v){generateBtn.textContent='⏳ Generating...';generateBtn.classList.add('generating');generateBtn.disabled=true;}else{generateBtn.textContent='✨ Generate All Streams';generateBtn.classList.remove('generating');generateBtn.disabled=false;}}
+function onGenerateWrapped(){setGenerating(true);setTimeout(()=>{onGenerate();setGenerating(false);},80);}
+generateBtn.addEventListener('click',onGenerateWrapped);
+
+printBtn.addEventListener('click',()=>{
+  if(!lastMultiTimetable){alert('Generate a timetable first!');return;}
+  const school=schoolNameEl.value.trim()||'School Name';const teacher=classTeacherEl.value.trim()||'Class Teacher';
+  printSchoolName.textContent=school;printStreamTeacher.textContent=`Sub‑streams: ${lastMultiTimetable.streams.join(', ')}  |  Class Teacher: ${teacher}`;
+  document.querySelectorAll('.table-view').forEach(tv=>tv.classList.remove('hidden'));window.print();
+});
+
+excelBtn.addEventListener('click',()=>{
+  if(!lastMultiTimetable||typeof XLSX==='undefined'){alert('Generate a timetable first or XLSX not loaded.');return;}
+  const{timetableData,days}=lastMultiTimetable;
+  const wb=XLSX.utils.book_new();
+  Object.entries(timetableData).forEach(([stream,rows])=>{
+    const ws_data=[['Stream '+stream],['Time Slot',...days]];
+    rows.forEach(row=>{if(row.type==='break'){ws_data.push([row.timeLabel,...days.map(()=>'— BREAK —')]);}else{ws_data.push([row.timeLabel,...row.cells.map(c=>c.area?`${c.area.name}${c.teacher?' ('+c.teacher+')':''}` : '—')]);}}); 
+    const ws=XLSX.utils.aoa_to_sheet(ws_data);ws['!cols']=[{wch:14},...days.map(()=>({wch:22}))];XLSX.utils.book_append_sheet(wb,ws,`Stream ${stream}`);
+  });
+  const school=schoolNameEl.value.trim()||'timetable';XLSX.writeFile(wb,`${school.replace(/\s+/g,'_')}_CBC_Timetable.xlsx`);
+});
+
+saveBtn.addEventListener('click',()=>{
+  const payload=buildExportPayload();
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  const url=URL.createObjectURL(blob);
+  a.href=url;
+  const ymd=new Date();
+  const ymdStr=ymd.getFullYear()+'-'+String(ymd.getMonth()+1).padStart(2,'0')+'-'+String(ymd.getDate()).padStart(2,'0');
+  a.download=`timetable-${ymdStr}.json`;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2500);
+  showToast(lastMultiTimetable?'Saved JSON (includes grid).':'Saved JSON (settings only — generate to add grid).',false);
+});
+
+loadBtn.addEventListener('click',()=>loadInput.click());
+loadInput.addEventListener('change',()=>{
+  const file=loadInput.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const parsed=parseTimetableJsonText(e.target.result);
+    if(!parsed.ok){errorMsg.textContent=parsed.error;showToast(parsed.error,true);loadInput.value='';return;}
+    applyTimetablePayload(parsed.payload);
+  };
+  reader.onerror=()=>{showToast('⚠️ Could not read file.',true);};
+  reader.readAsText(file);loadInput.value='';
+});
+
+pasteJsonBtn.addEventListener('click',()=>{pasteJsonArea.value='';pasteJsonModal.classList.add('open');pasteJsonArea.focus();});
+function closePasteJson(){pasteJsonModal.classList.remove('open');}
+closePasteModal.addEventListener('click',closePasteJson);
+pasteJsonCancel.addEventListener('click',closePasteJson);
+pasteJsonModal.addEventListener('click',e=>{if(e.target===pasteJsonModal)closePasteJson();});
+pasteJsonApply.addEventListener('click',()=>{
+  const parsed=parseTimetableJsonText(pasteJsonArea.value.trim());
+  if(!parsed.ok){showToast(parsed.error,true);return;}
+  if(applyTimetablePayload(parsed.payload))closePasteJson();
+});
+
+populateAreas(levelConfigs['lower-primary'].defaultAreas);
+updateColors();currentAreas=collectLearningAreas();onGenerate();
+})();
+</script>
+</body>
+</html>

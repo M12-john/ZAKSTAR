@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>School Finance &amp; Payments</title>
+  <!-- Pesapal online checkout (API v3). Callback URL: payment.html?OrderTrackingId=… -->
+  <meta name="robots" content="noindex, nofollow">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="Supabase.js"></script>
+  <script src="local-dev-guard.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    :root{--primary:#264653;--teal:#2a9d8f;--orange:#e76f51;--amber:#f4a261;--bg:#fefaf5;--card:#fff;--border:#f0e1d4;--text:#1e2a2f;--muted:#7f8c8d;--sidebar-w:260px;}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);line-height:1.5;}
+    #loadingOverlay{position:fixed;inset:0;background:rgba(38,70,83,.95);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+    #loadingOverlay .lo-spin{width:44px;height:44px;border:3px solid rgba(255,255,255,.15);border-top-color:#2a9d8f;border-radius:50%;animation:spin .5s linear infinite;}
+    #loadingOverlay .lo-text{color:white;font-size:.9rem;font-weight:600;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#264653 0%,#2a9d8f 100%);padding:24px;}
+    .login-box{background:white;border-radius:32px;padding:44px 40px;width:420px;max-width:94vw;box-shadow:0 24px 60px rgba(0,0,0,.25);}
+    .login-logo{text-align:center;margin-bottom:28px;}
+    .login-logo .ico{width:70px;height:70px;background:linear-gradient(135deg,#2a9d8f,#264653);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:1.9rem;color:white;}
+    .login-logo h2{font-size:1.35rem;font-weight:800;color:#264653;}
+    .login-logo p{font-size:.82rem;color:#aaa;margin-top:3px;}
+    .lg-group{margin-bottom:18px;}
+    .lg-group label{display:block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#264653;margin-bottom:7px;}
+    .lg-wrap{position:relative;}
+    .lg-wrap i{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#bbb;}
+    .lg-wrap input{width:100%;padding:13px 18px 13px 42px;border:1.5px solid #ecd9cc;border-radius:14px;font-family:inherit;font-size:.95rem;}
+    .lg-wrap input:focus{outline:none;border-color:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.12);}
+    .lg-btn{width:100%;background:linear-gradient(135deg,#2a9d8f,#264653);color:white;border:none;padding:14px;border-radius:14px;font-weight:700;font-size:1rem;cursor:pointer;margin-top:6px;}
+    .lg-btn:disabled{opacity:.6;cursor:not-allowed;}
+    .lg-err{background:#fde8e8;color:#c0392b;border-radius:10px;padding:10px 14px;font-size:.84rem;margin-top:14px;text-align:center;display:none;}
+    .lg-hint{text-align:center;margin-top:14px;font-size:.78rem;color:#888;}
+    .lg-hint a{color:#2a9d8f;font-weight:700;text-decoration:none;}
+    #financeGate{position:fixed;inset:0;background:rgba(38,70,83,.92);z-index:8000;display:none;align-items:center;justify-content:center;padding:24px;}
+    #financeGate.open{display:flex;}
+    .gate-box{background:white;border-radius:28px;padding:36px;width:440px;max-width:96vw;}
+    .gate-box h3{font-size:1.15rem;font-weight:800;color:#264653;margin-bottom:8px;}
+    .gate-box p{font-size:.84rem;color:#888;margin-bottom:20px;}
+    .app-shell{display:none;min-height:100vh;}
+    .app-shell.visible{display:flex;}
+    .sidebar{position:fixed;top:0;left:0;height:100vh;width:var(--sidebar-w);background:linear-gradient(180deg,#264653 0%,#1a3340 100%);color:white;display:flex;flex-direction:column;z-index:200;}
+    .sb-logo{padding:24px 20px 20px;border-bottom:1px solid rgba(255,255,255,.1);}
+    .sb-logo .ico{width:36px;height:36px;background:#2a9d8f;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;margin-right:10px;}
+    .sb-logo .txt{font-size:.88rem;font-weight:700;display:inline-block;vertical-align:middle;}
+    .sb-nav{flex:1;overflow-y:auto;padding:16px 10px;}
+    .sb-item{display:flex;align-items:center;gap:13px;padding:11px 12px;border-radius:12px;cursor:pointer;color:rgba(255,255,255,.75);font-size:.88rem;font-weight:500;margin-bottom:3px;border:none;background:transparent;width:100%;text-align:left;font-family:inherit;}
+    .sb-item:hover,.sb-item.active{background:#2a9d8f;color:white;font-weight:600;}
+    .sb-item i{width:22px;text-align:center;}
+    .sb-section-label{font-size:.64rem;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:rgba(255,255,255,.3);padding:14px 14px 6px;}
+    .sb-footer{padding:16px 10px;border-top:1px solid rgba(255,255,255,.1);}
+    .main{margin-left:var(--sidebar-w);flex:1;min-height:100vh;}
+    .topbar{background:white;border-bottom:1px solid var(--border);padding:0 32px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+    .topbar .page-title{font-size:1.1rem;font-weight:700;color:#264653;}
+    .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+    .btn-link{background:#fef0e6;color:#e76f51;padding:7px 16px;border-radius:30px;text-decoration:none;font-size:.8rem;font-weight:600;border:none;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;}
+    .btn-link:hover{background:#e76f51;color:white;}
+    #portalBackLink{display:none;}
+    .btn-logout{background:#264653;color:white;padding:7px 16px;border-radius:30px;border:none;font-size:.8rem;font-weight:600;cursor:pointer;}
+    .content{padding:32px;}
+    .page{display:none;}.page.active{display:block;}
+    .stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px;}
+    .stat-card{background:white;border-radius:20px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,.05);}
+    .stat-card .sc-label{font-size:.72rem;font-weight:700;text-transform:uppercase;color:#aaa;}
+    .stat-card .sc-val{font-size:1.7rem;font-weight:800;color:#264653;margin-top:4px;}
+    .sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:12px;}
+    .sec-header h3{font-size:1.05rem;font-weight:700;color:#264653;}
+    .btn-add,.btn-save{background:#2a9d8f;color:white;border:none;padding:10px 22px;border-radius:30px;font-weight:600;font-size:.84rem;cursor:pointer;}
+    .btn-add:hover,.btn-save:hover{background:#21867a;}
+    .btn-cancel{background:#fef0e6;color:#e76f51;border:1.5px solid #f0d0b8;padding:10px 22px;border-radius:30px;font-weight:700;cursor:pointer;font-family:inherit;}
+    .table-wrap{background:white;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.05);overflow-x:auto;}
+    table.dt{width:100%;border-collapse:collapse;font-size:.86rem;}
+    table.dt thead th{background:#fef0e6;color:#264653;font-weight:700;padding:14px 16px;text-align:left;white-space:nowrap;}
+    table.dt tbody td{padding:13px 16px;border-bottom:1px solid #f8efe8;vertical-align:middle;}
+    table.dt tbody tr:hover td{background:#fefaf5;}
+    .badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:.73rem;font-weight:700;}
+    .badge-teal{background:#e0f5f3;color:#2a9d8f;}.badge-orange{background:#fde8e0;color:#e76f51;}
+    .badge-green{background:#d4edda;color:#155724;}.badge-red{background:#fde8e8;color:#c0392b;}
+    .badge-amber{background:#fff3cd;color:#856404;}.badge-dark{background:#e5ecee;color:#264653;}
+    .action-btns{display:flex;gap:8px;flex-wrap:wrap;}
+    .btn-sm{border:none;padding:6px 14px;border-radius:20px;font-size:.76rem;font-weight:600;cursor:pointer;}
+    .btn-teal{background:#e0f5f3;color:#2a9d8f;}.btn-teal:hover{background:#2a9d8f;color:white;}
+    .btn-orange{background:#fef0e6;color:#e76f51;}.btn-orange:hover{background:#e76f51;color:white;}
+    .inner-tabs{display:flex;gap:6px;margin-bottom:18px;background:#fef0e6;border-radius:14px;padding:5px;flex-wrap:wrap;}
+    .inner-tab{padding:8px 18px;border-radius:10px;border:none;background:transparent;font-size:.82rem;font-weight:600;color:#888;cursor:pointer;font-family:inherit;}
+    .inner-tab.active{background:white;color:#264653;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+    .modal-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;align-items:center;justify-content:center;padding:16px;}
+    .modal-ov.open{display:flex;}
+    .modal-box{background:white;border-radius:28px;padding:32px;width:600px;max-width:96%;max-height:90vh;overflow-y:auto;position:relative;}
+    .modal-close{position:absolute;top:16px;right:20px;background:none;border:none;font-size:1.4rem;color:#aaa;cursor:pointer;}
+    .modal-title{font-size:1.1rem;font-weight:800;color:#264653;margin-bottom:18px;}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+    .fg label{display:block;font-size:.74rem;font-weight:700;text-transform:uppercase;color:#264653;margin-bottom:6px;}
+    .fg input,.fg select,.fg textarea{width:100%;padding:11px 14px;border:1.5px solid #ecd9cc;border-radius:12px;font-family:inherit;font-size:.9rem;}
+    .fg.span2{grid-column:span 2;}
+    .modal-footer{display:flex;gap:12px;justify-content:flex-end;margin-top:20px;}
+    #toastWrap{position:fixed;bottom:28px;right:28px;z-index:10000;display:flex;flex-direction:column;gap:10px;}
+    .toast{background:#264653;color:white;padding:13px 20px;border-radius:14px;font-size:.85rem;font-weight:600;box-shadow:0 8px 20px rgba(0,0,0,.2);}
+    .toast.success{background:#2a9d8f;}.toast.error{background:#e76f51;}.toast.warn{background:#f4a261;color:#264653;}
+    .parent-shell{max-width:720px;margin:0 auto;padding:24px 16px 48px;}
+    .parent-card{background:white;border-radius:24px;padding:28px;box-shadow:0 4px 20px rgba(38,70,83,.08);margin-bottom:20px;}
+    .parent-header{text-align:center;margin-bottom:24px;}
+    .parent-header .ph-icon{width:68px;height:68px;background:linear-gradient(135deg,#2a9d8f,#264653);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:1.8rem;color:white;}
+    .child-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+    .child-pill{padding:8px 16px;border-radius:20px;border:1.5px solid #ecd9cc;background:white;font-size:.82rem;font-weight:600;cursor:pointer;font-family:inherit;}
+    .child-pill.active{background:#2a9d8f;color:white;border-color:#2a9d8f;}
+    .balance-banner{background:linear-gradient(135deg,#264653,#2a9d8f);color:white;border-radius:20px;padding:24px;margin-bottom:20px;}
+    .balance-banner .bb-label{font-size:.78rem;opacity:.8;text-transform:uppercase;}
+    .balance-banner .bb-amount{font-size:2rem;font-weight:800;margin-top:4px;}
+    .pay-btns{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
+    .pay-btns-secondary{margin-top:8px;padding-top:12px;border-top:1px dashed var(--border);}
+    .pay-btns-secondary summary{cursor:pointer;font-size:.82rem;font-weight:700;color:#2a9d8f;list-style:none;}
+    .pay-btns-secondary summary::-webkit-details-marker{display:none;}
+    @media(max-width:520px){.main{margin-left:0;}.sidebar{transform:translateX(-100%);}.sidebar.mobile-open{transform:translateX(0);}}
+    .pay-btn{padding:16px;border-radius:16px;border:none;font-weight:700;font-size:.92rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;font-family:inherit;}
+    .pay-btn.pesapal{background:#00a651;color:white;}
+    .pay-btn.mpesa{background:#49a942;color:white;}
+    .installment-item{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px dashed #f0e1d4;gap:12px;flex-wrap:wrap;}
+    .empty-state{text-align:center;padding:40px 20px;color:#aaa;}
+    .empty-state i{font-size:2rem;margin-bottom:12px;display:block;}
+    .callback-banner{background:#d4edda;border:1px solid #b8dfc5;border-radius:16px;padding:16px 20px;margin-bottom:20px;display:none;}
+    .callback-banner.error{background:#fde8e8;border-color:#f5c6cb;}
+    .callback-banner.show{display:block;}
+    .chart-wrap{background:white;border-radius:20px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,.05);margin-bottom:20px;height:320px;}
+    .search-bar{display:flex;align-items:center;gap:10px;background:white;border:1.5px solid var(--border);border-radius:30px;padding:8px 18px;width:280px;margin-bottom:16px;}
+    .search-bar input{border:none;outline:none;flex:1;font-family:inherit;font-size:.88rem;background:transparent;}
+    .locked-overlay{position:relative;}
+    .locked-overlay.locked::after{content:'';position:absolute;inset:0;background:rgba(254,250,245,.85);backdrop-filter:blur(2px);border-radius:20px;z-index:5;}
+    .lock-msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:6;flex-direction:column;gap:8px;text-align:center;padding:20px;}
+    .locked-overlay.locked .lock-msg{display:flex;}
+  </style>
+</head>
+<body>
+
+<div id="loadingOverlay"><div class="lo-spin"></div><div class="lo-text">Loading finance portal…</div></div>
+
+<!-- Admin login (finance mode only) -->
+<div id="adminLoginScreen" class="login-screen" style="display:none;">
+  <div class="login-box">
+    <div class="login-logo"><div class="ico"><i class="fas fa-coins"></i></div><h2>Finance Admin</h2><p id="admLoginSubtitle">Step 1: school admin account (Supabase)</p></div>
+    <div class="lg-group"><div id="admPasswordBlock"><label>Admin email</label><div class="lg-wrap"><i class="fas fa-envelope"></i><input type="email" id="admEmail" autocomplete="username" placeholder="admin@yourschool.com"></div></div>
+    <div class="lg-group"><label>Admin password</label><div class="lg-wrap"><i class="fas fa-lock"></i><input type="password" id="admPass" autocomplete="current-password" placeholder="Supabase admin password"></div></div>
+      <p style="font-size:.78rem;color:#888;margin:-6px 0 12px;line-height:1.45;">This is your <strong>admin dashboard</strong> login — not the separate finance password used on the next screen.</p>
+      <button type="button" class="lg-btn" id="admLoginBtn"><i class="fas fa-sign-in-alt"></i> &nbsp;Sign In</button>
+    </div>
+    <div id="admMfaBlock" style="display:none;">
+      <p style="font-size:.84rem;color:#555;margin-bottom:14px;line-height:1.45;">Two-factor authentication is enabled. Enter the 6-digit code from your authenticator app.</p>
+      <div class="lg-group"><label>Authenticator code</label><div class="lg-wrap"><i class="fas fa-shield-alt"></i><input type="text" id="admMfaCode" placeholder="000000" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"></div></div>
+      <button type="button" class="lg-btn" id="admMfaVerifyBtn"><i class="fas fa-check"></i> &nbsp;Verify &amp; continue</button>
+      <button type="button" style="width:100%;background:#fef0e6;color:#e76f51;border:1.5px solid #f0d0b8;padding:12px;border-radius:14px;font-weight:700;cursor:pointer;margin-top:10px;font-family:inherit;" id="admMfaBackBtn"><i class="fas fa-arrow-left"></i> &nbsp;Back</button>
+    </div>
+    <div class="lg-err" id="admLoginErr"></div>
+    <p class="lg-hint"><a href="payment.html">← Parent payment portal</a> &nbsp;|&nbsp; <a href="admin.html">Main admin</a></p>
+  </div>
+</div>
+
+<!-- Finance second-factor password gate -->
+<div id="financeGate">
+  <div class="gate-box">
+    <h3><i class="fas fa-shield-alt"></i> Finance Security</h3>
+    <p id="financeGateHint">Step 2: enter your finance password to unlock admin features. Session locks after 12 minutes of inactivity.</p>
+    <div id="financeSetupBlock" style="display:none;">
+      <div class="lg-group"><label>New finance password</label><div class="lg-wrap"><i class="fas fa-key"></i><input type="password" id="finSetupPass" autocomplete="new-password"></div></div>
+      <div class="lg-group"><label>Confirm password</label><div class="lg-wrap"><i class="fas fa-key"></i><input type="password" id="finSetupConfirm" autocomplete="new-password"></div></div>
+      <button type="button" class="lg-btn" id="finSetupBtn">Set Up Finance Password</button>
+    </div>
+    <div id="financeVerifyBlock">
+      <div class="lg-group"><label>Finance password</label><div class="lg-wrap"><i class="fas fa-lock"></i><input type="password" id="finVerifyPass" autocomplete="current-password"></div></div>
+      <button type="button" class="lg-btn" id="finVerifyBtn">Unlock Finance Portal</button>
+    </div>
+    <div class="lg-err" id="financeGateErr"></div>
+  </div>
+</div>
+
+<!-- PARENT PORTAL -->
+<div id="parentShell" class="parent-shell" style="display:none;">
+  <div class="callback-banner" id="pesapalCallbackBanner"></div>
+  <div id="parentLoginView">
+    <div class="parent-card">
+      <div class="parent-header"><div class="ph-icon"><i class="fas fa-wallet"></i></div><h2>Parent Payment Portal</h2><p id="pLoginHint">Sign in with admission number and Parent ID from the school</p></div>
+      <div id="pLegacyFields">
+        <div class="lg-group"><label>Admission Number</label><div class="lg-wrap"><i class="fas fa-hashtag"></i><input type="text" id="pAdmNo" placeholder="e.g. LBA-2025-001" autocomplete="username"></div></div>
+        <div class="lg-group"><label>Parent / Guardian ID</label><div class="lg-wrap"><i class="fas fa-key"></i><input type="password" id="pParentId" placeholder="e.g. PAR-001" autocomplete="current-password"></div></div>
+      </div>
+      <div id="pAuthFields" style="display:none;">
+        <div class="lg-group"><label>Email Address</label><div class="lg-wrap"><i class="fas fa-envelope"></i><input type="email" id="pEmail" placeholder="parent@example.com" autocomplete="username"></div></div>
+        <div class="lg-group"><label>Password</label><div class="lg-wrap"><i class="fas fa-lock"></i><input type="password" id="pPassword" placeholder="Your password" autocomplete="current-password"></div></div>
+      </div>
+      <button type="button" id="pLegacyToggle" style="background:none;border:none;cursor:pointer;color:#2a9d8f;font-weight:700;margin-bottom:12px;width:100%;text-align:left;">Use email and password instead</button>
+      <button type="button" class="lg-btn" id="pLoginBtn"><i class="fas fa-sign-in-alt"></i> &nbsp;Login</button>
+      <div class="lg-err" id="pLoginErr"></div>
+      <p class="lg-hint"><a href="index.html">← Back to school website</a> &nbsp;|&nbsp; <a href="payment.html?mode=finance">Finance admin</a></p>
+    </div>
+  </div>
+  <div id="parentDashView" style="display:none;">
+    <div class="parent-card">
+      <div class="sec-header"><div><h3 id="pStudentName">—</h3><p id="pStudentSub" style="font-size:.82rem;color:#888;">—</p></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><a class="btn-link" id="portalBackLink" href="index.html?portal=open"><i class="fas fa-arrow-left"></i> Main Portal</a><button class="btn-logout" id="pLogoutBtn">Logout</button></div></div>
+      <div class="child-switch" id="childSwitch"></div>
+      <div class="balance-banner"><div class="bb-label">Outstanding Balance</div><div class="bb-amount" id="pBalance">—</div></div>
+      <div class="inner-tabs" id="parentTabs">
+        <button class="inner-tab active" data-ptab="overview">Overview</button>
+        <button class="inner-tab" data-ptab="invoices">Invoices</button>
+        <button class="inner-tab" data-ptab="pay">Pay Now</button>
+        <button class="inner-tab" data-ptab="history">History</button>
+        <button class="inner-tab" data-ptab="receipts">Receipts</button>
+        <button class="inner-tab" data-ptab="verify">Verify QR</button>
+      </div>
+    </div>
+    <div class="parent-panel active" id="ptab-overview"><div class="parent-card" id="pOverviewContent"></div></div>
+    <div class="parent-panel" id="ptab-invoices" style="display:none;"><div class="parent-card"><div id="pInvoicesList"></div></div></div>
+    <div class="parent-panel" id="ptab-pay" style="display:none;">
+      <div class="parent-card">
+        <h4 style="margin-bottom:14px;color:#264653;">Make a Payment</h4>
+        <div class="form-grid" style="grid-template-columns:1fr;">
+          <div class="fg"><label>Invoice</label><select id="payInvoiceSelect"></select></div>
+          <div class="fg"><label>Amount (KES)</label><input type="number" id="payAmount" min="1" step="1"></div>
+          <div class="fg"><label>Email (optional)</label><input type="email" id="payEmail" placeholder="parent@email.com"></div>
+          <div class="fg"><label>M-Pesa phone</label><input type="tel" id="payPhone" placeholder="07XXXXXXXX" required></div>
+        </div>
+        <div class="pay-btns">
+          <button type="button" class="pay-btn mpesa" id="payMpesaStkBtn"><i class="fas fa-mobile-alt"></i> Pay with M-Pesa</button>
+          <div id="payPesapalWrap" style="margin-top:4px;">
+            <button type="button" class="pay-btn pesapal" id="payPesapalBtn" style="width:100%;"><i class="fas fa-credit-card"></i> Pay with Pesapal</button>
+          </div>
+        </div>
+        <p id="payPesapalUnavailable" style="display:none;font-size:.78rem;color:#856404;margin-top:8px;"></p>
+        <p id="payMpesaLegacyNote" style="display:none;font-size:.78rem;color:#856404;margin-top:8px;"></p>
+        <p style="font-size:.78rem;color:#888;margin-top:12px;">Select an invoice, enter amount and phone, then approve the M-Pesa prompt on your handset.</p>
+        <div id="payStatus" style="margin-top:14px;display:none;"></div>
+      </div>
+    </div>
+    <div class="parent-panel" id="ptab-history" style="display:none;"><div class="parent-card"><div id="pHistoryList"></div></div></div>
+    <div class="parent-panel" id="ptab-receipts" style="display:none;"><div class="parent-card"><div id="pReceiptsList"></div></div></div>
+    <div class="parent-panel" id="ptab-verify" style="display:none;">
+      <div class="parent-card">
+        <h4 style="margin-bottom:14px;color:#264653;">Verify Receipt QR Code</h4>
+        <div class="fg"><label>Verification code or QR token</label><input type="text" id="qrVerifyInput" placeholder="Paste code from receipt"></div>
+        <button class="btn-add" id="qrVerifyBtn" style="margin-top:14px;"><i class="fas fa-qrcode"></i> Verify</button>
+        <div id="qrVerifyResult" style="margin-top:16px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FINANCE ADMIN SHELL -->
+<div id="financeShell" class="app-shell">
+  <nav class="sidebar" id="finSidebar">
+    <div class="sb-logo"><span class="ico"><i class="fas fa-coins"></i></span><span class="txt">Finance Portal</span></div>
+    <div class="sb-nav">
+      <div class="sb-section-label">Overview</div>
+      <button class="sb-item active" data-fpage="dashboard"><i class="fas fa-th-large"></i><span>Dashboard</span></button>
+      <div class="sb-section-label">Management</div>
+      <button class="sb-item" data-fpage="fees"><i class="fas fa-list-alt"></i><span>Fee Structures</span></button>
+      <button class="sb-item" data-fpage="invoices"><i class="fas fa-file-invoice"></i><span>Invoices</span></button>
+      <button class="sb-item" data-fpage="transactions"><i class="fas fa-exchange-alt"></i><span>Transactions</span></button>
+      <button class="sb-item" data-fpage="installments"><i class="fas fa-calendar-check"></i><span>Installments</span></button>
+      <div class="sb-section-label">Operations</div>
+      <button class="sb-item" data-fpage="reports"><i class="fas fa-chart-pie"></i><span>Reports</span></button>
+      <button class="sb-item" data-fpage="reminders"><i class="fas fa-bell"></i><span>Reminders</span></button>
+      <button class="sb-item" data-fpage="paymethods"><i class="fas fa-credit-card"></i><span>Payment Methods</span></button>
+      <button class="sb-item" data-fpage="smslogs"><i class="fas fa-sms"></i><span>SMS Logs</span></button>
+      <button class="sb-item" data-fpage="qradmin"><i class="fas fa-qrcode"></i><span>QR Verify</span></button>
+      <button class="sb-item" data-fpage="security"><i class="fas fa-shield-alt"></i><span>Security</span></button>
+    </div>
+    <div class="sb-footer"><button class="sb-item" id="finLockBtn"><i class="fas fa-lock"></i><span>Lock Finance</span></button></div>
+  </nav>
+  <div class="main">
+    <div class="topbar">
+      <div class="page-title" id="finPageTitle">Finance Dashboard</div>
+      <div class="topbar-right">
+        <a class="btn-link" href="index.html"><i class="fas fa-home"></i> Website</a>
+        <a class="btn-link" href="payment.html"><i class="fas fa-user"></i> Parent Portal</a>
+        <a class="btn-link" href="admin.html"><i class="fas fa-cog"></i> Admin</a>
+        <button class="btn-logout" id="finAdminLogout">Logout</button>
+      </div>
+    </div>
+    <div class="content locked-overlay" id="financeContentWrap">
+      <div class="lock-msg"><i class="fas fa-lock" style="font-size:2rem;color:#264653;"></i><strong>Finance section locked</strong><span style="font-size:.85rem;color:#888;">Enter finance password to continue</span></div>
+      <div id="fpage-dashboard" class="page active">
+        <div class="stats-row" id="finStatsRow"></div>
+        <div class="chart-wrap"><canvas id="chartCollections"></canvas></div>
+        <div class="chart-wrap"><canvas id="chartGrades"></canvas></div>
+      </div>
+      <div id="fpage-fees" class="page"><div class="sec-header"><h3>Fee Structures</h3><button class="btn-add" id="btnAddFeeStruct"><i class="fas fa-plus"></i> Add Structure</button></div><div class="table-wrap"><table class="dt"><thead><tr><th>Name</th><th>Grade</th><th>Term</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody id="feeStructBody"></tbody></table></div></div>
+      <div id="fpage-invoices" class="page"><div class="sec-header"><h3>Invoices</h3><button class="btn-add" id="btnAddInvoice"><i class="fas fa-plus"></i> Create Invoice</button></div><div class="search-bar"><i class="fas fa-search"></i><input type="text" id="invSearch" placeholder="Search student or invoice…"></div><div class="table-wrap"><table class="dt"><thead><tr><th>Invoice #</th><th>Student</th><th>Term</th><th>Total</th><th>Balance</th><th>Status</th><th>Due</th><th>Actions</th></tr></thead><tbody id="invoicesBody"></tbody></table></div></div>
+      <div id="fpage-transactions" class="page"><div class="sec-header"><h3>Payment Transactions</h3><button class="btn-add" id="btnManualPay"><i class="fas fa-hand-holding-usd"></i> Record Manual</button></div><div class="table-wrap"><table class="dt"><thead><tr><th>Date</th><th>Student</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead><tbody id="transactionsBody"></tbody></table></div></div>
+      <div id="fpage-installments" class="page"><div class="sec-header"><h3>Installment Plans</h3></div><div class="table-wrap"><table class="dt"><thead><tr><th>Student</th><th>Invoice</th><th>Installment</th><th>Amount</th><th>Paid</th><th>Due</th><th>Status</th></tr></thead><tbody id="installmentsBody"></tbody></table></div></div>
+      <div id="fpage-reports" class="page"><div class="sec-header"><h3>Financial Reports</h3><button class="btn-add" id="btnRefreshReports"><i class="fas fa-sync"></i> Refresh</button></div><div class="stats-row" id="reportStats"></div><div class="chart-wrap"><canvas id="chartTrend"></canvas></div><div class="table-wrap" style="margin-top:20px;"><table class="dt"><thead><tr><th>Grade</th><th>Students</th><th>Collected</th><th>Balance</th></tr></thead><tbody id="reportGradeBody"></tbody></table></div></div>
+      <div id="fpage-reminders" class="page"><div class="sec-header"><h3>Fee Reminders</h3></div><div class="parent-card" style="box-shadow:0 2px 12px rgba(0,0,0,.05);"><p style="margin-bottom:14px;color:#888;font-size:.88rem;">Send SMS fee reminders to parents with outstanding balances.</p><div class="form-grid"><div class="fg"><label>Mode</label><select id="remMode"><option value="all">All with balance</option><option value="single">Single student</option></select></div><div class="fg"><label>Admission No (single mode)</label><input type="text" id="remAdmNo" placeholder="LBA-2025-001"></div><div class="fg span2"><label>Custom message (optional)</label><textarea id="remCustom" rows="2"></textarea></div></div><button class="btn-add" id="btnSendReminders" style="margin-top:16px;"><i class="fas fa-paper-plane"></i> Send Reminders</button><div id="remResult" style="margin-top:14px;font-size:.88rem;"></div></div></div>
+      <div id="fpage-paymethods" class="page"><div class="sec-header"><h3>Payment Methods</h3><button class="btn-add" id="btnAddPayMethod"><i class="fas fa-plus"></i> Add Method</button></div><div id="payMethodsGrid" class="stats-row"></div></div>
+      <div id="fpage-smslogs" class="page"><div class="sec-header"><h3>SMS Logs</h3></div><div class="table-wrap"><table class="dt"><thead><tr><th>Date</th><th>Phone</th><th>Student</th><th>Type</th><th>Status</th><th>Message</th></tr></thead><tbody id="smsLogsBody"></tbody></table></div></div>
+      <div id="fpage-qradmin" class="page"><div class="parent-card" style="box-shadow:0 2px 12px rgba(0,0,0,.05);"><h4 style="margin-bottom:14px;">Verify Receipt</h4><div class="fg"><label>Verification token</label><input type="text" id="adminQrInput"></div><button class="btn-add" id="adminQrBtn" style="margin-top:14px;">Verify</button><div id="adminQrResult" style="margin-top:16px;"></div></div></div>
+      <div id="fpage-security" class="page"><div class="parent-card" style="box-shadow:0 2px 12px rgba(0,0,0,.05);"><h4 style="margin-bottom:14px;">Rotate Finance Password</h4><div class="form-grid"><div class="fg"><label>Current password</label><input type="password" id="rotCurrent"></div><div class="fg"><label>New password</label><input type="password" id="rotNew"></div><div class="fg span2"><label>Confirm new password</label><input type="password" id="rotConfirm"></div></div><button class="btn-add" id="btnRotateFin" style="margin-top:16px;">Update Password</button></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="modal-ov" id="modalInvoice"><div class="modal-box"><button class="modal-close" data-close="modalInvoice">&times;</button><div class="modal-title">Create Invoice</div><div class="form-grid"><div class="fg"><label>Student</label><select id="invStudent"></select></div><div class="fg"><label>Fee Structure</label><select id="invFeeStruct"></select></div><div class="fg"><label>Term</label><input type="text" id="invTerm" placeholder="Term 2"></div><div class="fg"><label>Year</label><input type="number" id="invYear" value="2025"></div><div class="fg"><label>Total (KES)</label><input type="number" id="invTotal"></div><div class="fg"><label>Due Date</label><input type="date" id="invDue"></div><div class="fg span2"><label>Installments (comma amounts)</label><input type="text" id="invInstallments" placeholder="15000,15000,10500"></div></div><div class="modal-footer"><button class="btn-cancel" data-close="modalInvoice">Cancel</button><button class="btn-save" id="saveInvoiceBtn">Save Invoice</button></div></div></div>
+<div class="modal-ov" id="modalManualPay"><div class="modal-box"><button class="modal-close" data-close="modalManualPay">&times;</button><div class="modal-title">Record Manual Payment</div><div class="form-grid"><div class="fg"><label>Admission No</label><input type="text" id="manAdmNo"></div><div class="fg"><label>Amount (KES)</label><input type="number" id="manAmount"></div><div class="fg"><label>M-Pesa Code (optional)</label><input type="text" id="manMpesaCode"></div><div class="fg"><label>Paid By</label><input type="text" id="manPaidBy"></div></div><div class="modal-footer"><button class="btn-cancel" data-close="modalManualPay">Cancel</button><button class="btn-save" id="saveManualPayBtn">Record Payment</button></div></div></div>
+<div class="modal-ov" id="modalPesapalMpesaSteps"><div class="modal-box"><button class="modal-close" data-close="modalPesapalMpesaSteps">&times;</button><div class="modal-title">M-Pesa on Pesapal (parent checkout)</div>
+<p style="font-size:.88rem;color:#555;line-height:1.55;margin-bottom:14px;">This portal does <strong>not</strong> send an M-Pesa PIN prompt directly. Pesapal sends STK only after you complete these steps:</p>
+<ol style="font-size:.88rem;color:#264653;line-height:1.6;margin:0 0 16px 20px;">
+<li>Enter the phone number for the SIM that will approve payment.</li>
+<li>Click <strong>Pay with Pesapal</strong> — your browser opens Pesapal (allow redirect; not a popup).</li>
+<li>On Pesapal, choose <strong>M-Pesa</strong> (not card or other methods).</li>
+<li>Confirm the phone on Pesapal matches your SIM — STK goes to that number.</li>
+<li>Enter your M-Pesa PIN when the prompt appears on the phone.</li>
+</ol>
+<p style="font-size:.78rem;color:#888;">Finance staff use <a href="payment.html?mode=finance">payment.html?mode=finance</a> → invoice <strong>STK</strong> for direct Daraja STK (sandbox phones must be whitelisted in the Safaricom Daraja portal).</p>
+<div class="modal-footer"><button class="btn-cancel" data-close="modalPesapalMpesaSteps">Close</button><button class="btn-save" id="pesapalStepsPayBtn">Continue to Pesapal</button></div></div></div>
+<div class="modal-ov" id="modalStk"><div class="modal-box"><button class="modal-close" data-close="modalStk">&times;</button><div class="modal-title">M-Pesa STK Push (Finance / Daraja)</div><p style="font-size:.78rem;color:#888;margin:0 0 12px;">Sends STK directly via Safaricom Daraja — not Pesapal. Parent “Pay with Pesapal” redirects to Pesapal first; M-Pesa PIN prompt happens on Pesapal’s page after choosing M-Pesa.</p><div class="form-grid"><div class="fg span2"><label>Invoice</label><select id="stkInvoice"></select></div><div class="fg"><label>Phone (SIM that receives STK)</label><input type="tel" id="stkPhone" placeholder="07XXXXXXXX"></div><div class="fg"><label>Amount</label><input type="number" id="stkAmount"></div></div><div class="modal-footer"><button class="btn-cancel" data-close="modalStk">Cancel</button><button class="btn-save" id="stkPushBtn">Send STK Push</button></div><div id="stkStatus" style="margin-top:12px;font-size:.88rem;"></div></div></div>
+<div class="modal-ov" id="modalFeeStruct"><div class="modal-box"><button class="modal-close" data-close="modalFeeStruct">&times;</button><div class="modal-title">Fee Structure</div><div class="form-grid"><div class="fg span2"><label>Name</label><input type="text" id="fsName"></div><div class="fg"><label>Grade</label><input type="text" id="fsGrade"></div><div class="fg"><label>Term</label><input type="text" id="fsTerm"></div><div class="fg"><label>Year</label><input type="number" id="fsYear"></div><div class="fg"><label>Total (KES)</label><input type="number" id="fsTotal"></div><div class="fg"><label>Active</label><select id="fsActive"><option value="true">Yes</option><option value="false">No</option></select></div></div><div class="modal-footer"><button class="btn-cancel" data-close="modalFeeStruct">Cancel</button><button class="btn-save" id="saveFeeStructBtn">Save</button></div></div></div>
+
+<div id="toastWrap"></div>
+
+<script src="payment-app.js"></script>
+</body>
+</html>
